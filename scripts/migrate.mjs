@@ -11,6 +11,7 @@
  */
 import { Client } from 'pg';
 import bcrypt from 'bcryptjs';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -57,8 +58,17 @@ async function main() {
   const adminCount = await client.query("SELECT COUNT(*)::int AS n FROM users WHERE role = 'admin'");
   if (adminCount.rows[0].n === 0) {
     const email = (process.env.ADMIN_EMAIL || 'admin@adnanffdealer.com').toLowerCase();
-    const password = process.env.ADMIN_PASSWORD || 'AdnanAdmin@2026';
     const username = process.env.ADMIN_USERNAME || 'adnan_admin';
+    // Security: never ship a hardcoded admin password. Local sandbox/dev
+    // databases may use the known dev default; any remote database (Neon)
+    // gets a strong random password printed exactly once unless
+    // ADMIN_PASSWORD is provided.
+    const isLocalDb = /localhost|127\.0\.0\.1/.test(process.env.DATABASE_URL ?? '');
+    const password =
+      process.env.ADMIN_PASSWORD ||
+      (isLocalDb
+        ? 'AdnanAdmin@2026'
+        : crypto.randomBytes(18).toString('base64url'));
     const hash = await bcrypt.hash(password, 10);
     const inserted = await client.query(
       `INSERT INTO users (email, username, password_hash, role)
@@ -68,7 +78,9 @@ async function main() {
       [email, username, hash]
     );
     if (inserted.rows.length > 0) {
-      console.log(`[migrate] admin account created: ${email} (change the password after first login)`);
+      console.log(`[migrate] admin account created: ${email}`);
+      console.log(`[migrate] admin password: ${password}`);
+      console.log('[migrate] ^ save this now and change it after first login');
     } else {
       // user with that email exists but is not admin -> promote? Safer: report.
       console.log(`[migrate] a user with email ${email} already exists but is not admin — no changes made.`);
