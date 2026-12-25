@@ -1,0 +1,66 @@
+import type { Metadata, Viewport } from 'next';
+import './globals.css';
+import Navbar from '@/components/Navbar';
+import Footer from '@/components/Footer';
+import WhatsAppButton from '@/components/WhatsAppButton';
+import { getSettings } from '@/lib/settings';
+
+// The whole app reads live data (session, listings, chat) — render dynamically.
+export const dynamic = 'force-dynamic';
+
+export const metadata: Metadata = {
+  title: {
+    default: 'ADNAN FF DEALER — Buy & Sell Free Fire IDs',
+    template: '%s | ADNAN FF DEALER'
+  },
+  description:
+    'Pakistan’s trusted Free Fire ID marketplace. Buy and sell Free Fire accounts with real screenshots, transparent PKR prices and safe deals through direct admin chat.',
+  keywords: [
+    'free fire id',
+    'buy free fire account',
+    'sell free fire account',
+    'free fire id pakistan',
+    'ff id marketplace'
+  ],
+  robots: { index: true, follow: true }
+};
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  themeColor: '#2563eb'
+};
+
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  let siteName = 'ADNAN FF DEALER';
+  let whatsapp = '923000000000';
+  let contactEmail = 'support@adnanffdealer.com';
+
+  try {
+    const settings = await getSettings();
+    siteName = settings.site_name;
+    whatsapp = settings.whatsapp_number;
+    contactEmail = settings.contact_email;
+  } catch {
+    // Database not reachable yet — render with safe defaults instead of crashing
+  }
+
+  return (
+    <html lang="en">
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap"
+          rel="stylesheet"
+        />
+      </head>
+      <body className="flex min-h-screen flex-col">
+        <Navbar />
+        <main className="flex-1">{children}</main>
+        <Footer siteName={siteName} contactEmail={contactEmail} />
+        <WhatsAppButton number={whatsapp} />
+      </body>
+    </html>
+  );
+}

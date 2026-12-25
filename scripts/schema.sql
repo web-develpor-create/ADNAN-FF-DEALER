@@ -1,0 +1,123 @@
+-- ============================================================
+-- ADNAN FF DEALER — PostgreSQL schema (idempotent)
+-- Safe to run on an existing Neon database: uses IF NOT EXISTS
+-- and only seeds an admin when no admin account exists yet.
+-- ============================================================
+
+-- ---------- USERS ----------
+CREATE TABLE IF NOT EXISTS users (
+  id            SERIAL PRIMARY KEY,
+  email         TEXT UNIQUE NOT NULL,
+  username      TEXT UNIQUE NOT NULL,
+  password_hash TEXT NOT NULL,
+  role          TEXT NOT NULL DEFAULT 'user',  -- 'user' | 'admin'
+  contact       TEXT,                          -- optional WhatsApp/contact info
+  is_banned     BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  last_active_at TIMESTAMPTZ
+);
+
+-- ---------- SESSIONS (opaque tokens, sha256-hashed at rest) ----------
+CREATE TABLE IF NOT EXISTS sessions (
+  id           SERIAL PRIMARY KEY,
+  token_hash   TEXT UNIQUE NOT NULL,
+  user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  last_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  expires_at   TIMESTAMPTZ NOT NULL,
+  ip           TEXT,
+  user_agent   TEXT
+);
+
+-- ---------- LISTINGS ----------
+CREATE TABLE IF NOT EXISTS listings (
+  id            SERIAL PRIMARY KEY,
+  public_id     TEXT UNIQUE NOT NULL,          -- human-readable unique listing ID e.g. FF-A7X3K9
+  user_id       INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  listing_type  TEXT NOT NULL CHECK (listing_type IN ('buy', 'sell')),
+  title         TEXT NOT NULL,
+  price         INTEGER NOT NULL,              -- PKR
+  account_level INTEGER NOT NULL,
+  rank          TEXT NOT NULL,
+  description   TEXT NOT NULL,
+  status        TEXT NOT NULL DEFAULT 'published' CHECK (status IN ('published', 'sold', 'removed')),
+  views         INTEGER NOT NULL DEFAULT 0,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- ---------- LISTING IMAGES (secure storage inside PostgreSQL) ----------
+CREATE TABLE IF NOT EXISTS listing_images (
+  id         SERIAL PRIMARY KEY,
+  listing_id INTEGER NOT NULL REFERENCES listings(id) ON DELETE CASCADE,
+  mime_type  TEXT NOT NULL,
+  byte_size  INTEGER NOT NULL,
+  data       BYTEA NOT NULL,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- ---------- CHAT MESSAGES (one thread per customer) ----------
+CREATE TABLE IF NOT EXISTS messages (
+  id            SERIAL PRIMARY KEY,
+  customer_id   INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  sender_role   TEXT NOT NULL CHECK (sender_role IN ('customer', 'admin')),
+  sender_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  body          TEXT NOT NULL,
+  is_auto_reply BOOLEAN NOT NULL DEFAULT FALSE,
+  read_at       TIMESTAMPTZ,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- ---------- PAYMENTS LEDGER (admin-recorded real deals) ----------
+CREATE TABLE IF NOT EXISTS payments (
+  id          SERIAL PRIMARY KEY,
+  listing_id  INTEGER REFERENCES listings(id) ON DELETE SET NULL,
+  buyer_name  TEXT NOT NULL,
+  seller_name TEXT NOT NULL,
+  amount      INTEGER NOT NULL,                -- PKR
+  method      TEXT NOT NULL,                   -- JazzCash / Easypaisa / Bank Transfer / Cash / Other
+  status      TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'completed', 'refunded')),
+  notes       TEXT,
+  recorded_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- ---------- LISTING REPORTS ----------
+CREATE TABLE IF NOT EXISTS reports (
+  id          SERIAL PRIMARY KEY,
+  listing_id  INTEGER REFERENCES listings(id) ON DELETE CASCADE,
+  reporter_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  reason      TEXT NOT NULL,
+  details     TEXT,
+  status      TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'resolved', 'dismissed')),
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- ---------- SITE SETTINGS ----------
+CREATE TABLE IF NOT EXISTS settings (
+  key        TEXT PRIMARY KEY,
+  value      TEXT NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- ---------- RATE LIMITING (fixed window, DB-backed) ----------
+CREATE TABLE IF NOT EXISTS rate_limits (
+  key          TEXT PRIMARY KEY,
+  count        INTEGER NOT NULL DEFAULT 0,
+  window_start TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- ---------- INDEXES ----------
+CREATE INDEX IF NOT EXISTS idx_listings_status_type_created ON listings (status, listing_type, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_listings_price ON listings (price);
+CREATE INDEX IF NOT EXISTS idx_listings_level ON listings (account_level);
+CREATE INDEX IF NOT EXISTS idx_listings_rank ON listings (rank);
+CREATE INDEX IF NOT EXISTS idx_listings_user ON listings (user_id);
+CREATE INDEX IF NOT EXISTS idx_images_listing ON listing_images (listing_id, sort_order);
+CREATE INDEX IF NOT EXISTS idx_messages_customer_created ON messages (customer_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_messages_unread ON messages (read_at) WHERE read_at IS NULL;
+CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions (user_id);
+CREATE INDEX IF NOT EXISTS idx_sessions_expires ON sessions (expires_at);
+CREATE INDEX IF NOT EXISTS idx_reports_status ON reports (status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_payments_created ON payments (created_at DESC);

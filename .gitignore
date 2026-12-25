@@ -1,2 +1,9 @@
-skills/
 node_modules/
+.next/
+.env
+.env.local
+skills/
+*.log
+__pycache__/
+data/
+/tmp

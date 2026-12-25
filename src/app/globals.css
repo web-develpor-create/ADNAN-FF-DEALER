@@ -1,0 +1,78 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  @apply bg-white text-slate-800 antialiased;
+}
+
+/* Thin blue scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #eff6ff;
+}
+::-webkit-scrollbar-thumb {
+  background: #93c5fd;
+  border-radius: 8px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #60a5fa;
+}
+
+/* Hero decorative grid */
+.hero-grid-bg {
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+  background-size: 44px 44px;
+}
+
+/* Skeleton shimmer */
+.skeleton {
+  @apply animate-pulse-soft rounded-xl bg-slate-200;
+}
+
+/* Card hover lift */
+.card-lift {
+  @apply transition-all duration-300 ease-out;
+}
+.card-lift:hover {
+  transform: translateY(-4px);
+  @apply shadow-card-hover;
+}
+
+/* Chat bubbles */
+.bubble {
+  @apply max-w-[85%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed shadow-sm;
+}
+.bubble-mine {
+  @apply bubble ml-auto rounded-br-md bg-brand-600 text-white;
+}
+.bubble-them {
+  @apply bubble mr-auto rounded-bl-md bg-slate-100 text-slate-800;
+}
+.bubble-system {
+  @apply bubble mx-auto rounded-xl border border-amber-200 bg-amber-50 text-center text-xs text-amber-800;
+}
+
+/* Hide number input spinners */
+input[type='number']::-webkit-outer-spin-button,
+input[type='number']::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type='number'] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
