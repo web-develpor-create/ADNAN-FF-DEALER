@@ -53,8 +53,8 @@ npm run dev          # http://localhost:3000
 
 Environment variables (see `.env.example`):
 
-- `DATABASE_URL` — PostgreSQL/Neon connection string (required)
-- `SESSION_SECRET` — long random hex string (required)
+- `DATABASE_URL` — PostgreSQL/Neon connection string (required — the only
+  runtime variable needed)
 - `ADMIN_EMAIL` / `ADMIN_PASSWORD` / `ADMIN_USERNAME` — optional, used only
   to seed the very first admin (never overwrites an existing admin)
 
@@ -72,7 +72,7 @@ node scripts/e2e-test.mjs   # requires the dev server running on :3000
 ## Deploying to Netlify
 
 See **[DEPLOY.md](./DEPLOY.md)** for the full step-by-step guide
-(GitHub → Netlify → set `DATABASE_URL` + `SESSION_SECRET` → verify live).
+(GitHub → Netlify → set `DATABASE_URL` → verify live).
 
 ## Project structure
 
