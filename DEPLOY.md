@@ -105,6 +105,45 @@ After the deploy finishes:
 > Per the project rules, deployment is only "done" after you verify the live
 > URL yourself. Netlify shows the deploy log if anything fails.
 
+## Setting or replacing the admin password
+
+Two situations, two tools — both never store or print your plaintext password
+(the value exists only in your terminal's memory; only its bcrypt hash reaches
+the database).
+
+**A. First admin on an empty database** — part of the migration (Step 2b).
+Provide your own password via a hidden-prompt variable so it never lands in
+shell history or any file:
+
+```bash
+# .env.local already holds DATABASE_URL (see Step 2); then:
+read -rs -p "Choose admin password (min 12 chars): " ADMIN_PASSWORD && export ADMIN_PASSWORD
+node --env-file=.env.local scripts/migrate.mjs
+unset ADMIN_PASSWORD
+```
+
+The script only seeds an admin when **zero** admin accounts exist. If one
+already exists it prints `admin seed skipped (data preserved)` and your
+`ADMIN_PASSWORD` is ignored. Since commit `chore: password echo hardening`,
+a password you supply is **never echoed** to the terminal — the script only
+prints a password it generated itself (remote DBs, no `ADMIN_PASSWORD` set).
+
+**B. Admin already exists (password change / recovery)** — use the dedicated
+tool:
+
+```bash
+DATABASE_URL="<your-neon-connection-string>" node scripts/set-admin-password.mjs
+```
+
+What it does, in order: asks for the admin email → shows the matching account
+(never the hash) → asks for the new password twice through **hidden prompts**
+(min 12 chars, max 72 bytes — bcrypt's hard limit) → requires you to **re-type
+the admin email** as explicit confirmation → updates only that row
+(`WHERE id = $1 AND role = 'admin'`) with a bcrypt hash (cost 10) and revokes
+all existing admin sessions in the same transaction (forcing re-login
+everywhere). Any mismatch or error aborts with **zero** database changes.
+It never prints the password or hash and never writes them to a file.
+
 ## How the app works in production
 
 | Concern | Implementation |

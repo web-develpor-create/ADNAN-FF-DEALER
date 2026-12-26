@@ -64,6 +64,8 @@ async function main() {
     // gets a strong random password printed exactly once unless
     // ADMIN_PASSWORD is provided.
     const isLocalDb = /localhost|127\.0\.0\.1/.test(process.env.DATABASE_URL ?? '');
+    const usingEnvPassword = Boolean(process.env.ADMIN_PASSWORD);
+    const generatedPassword = !usingEnvPassword && !isLocalDb;
     const password =
       process.env.ADMIN_PASSWORD ||
       (isLocalDb
@@ -79,8 +81,17 @@ async function main() {
     );
     if (inserted.rows.length > 0) {
       console.log(`[migrate] admin account created: ${email}`);
-      console.log(`[migrate] admin password: ${password}`);
-      console.log('[migrate] ^ save this now and change it after first login');
+      if (generatedPassword) {
+        // Only a password this script generated itself is printed, exactly once.
+        console.log(`[migrate] admin password: ${password}`);
+        console.log('[migrate] ^ save this now and change it after first login');
+      } else if (usingEnvPassword) {
+        // Never echo a password the operator supplied via ADMIN_PASSWORD.
+        console.log('[migrate] admin password: (the ADMIN_PASSWORD you provided — not printed)');
+      } else {
+        // Known local dev default (AdnanAdmin@2026, documented in the repo).
+        console.log('[migrate] admin password: (known local dev default — see scripts/migrate.mjs, not re-printed)');
+      }
     } else {
       // user with that email exists but is not admin -> promote? Safer: report.
       console.log(`[migrate] a user with email ${email} already exists but is not admin — no changes made.`);
