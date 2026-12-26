@@ -21,19 +21,50 @@ git push -u origin main
 
 `.env`, `.env.local` and secrets are already excluded by `.gitignore` — never commit them.
 
-## Step 2 — Prepare your Neon database
+## Step 2 — Verify the Neon connection, then migrate
 
-Run the idempotent migration once against your Neon database (it only
-creates what is missing — **existing data, users and admin accounts are
-preserved**):
+**2a. Verify the connection first (read-only, changes nothing):**
+
+```bash
+DATABASE_URL="<your-neon-connection-string>" node -e "
+const { Client } = require('pg');
+(async () => {
+  const c = new Client({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false } });
+  await c.connect();
+  const v = await c.query('SELECT version()');
+  const t = await c.query(\"SELECT table_name FROM information_schema.tables WHERE table_schema='public' ORDER BY 1\");
+  const u = await c.query('SELECT COUNT(*)::int AS n FROM users').catch(() => null);
+  console.log('Connected to:', v.rows[0].version.slice(0, 60));
+  console.log('Existing tables:', t.rows.map(r => r.table_name).join(', ') || '(none — empty database)');
+  console.log('Existing users:', u ? u.rows[0].n : 'users table does not exist yet');
+  await c.end();
+})().catch(e => { console.error('CONNECTION FAILED:', e.message); process.exit(1); })
+"
+```
+
+If this prints your Postgres version and the table list, the connection is
+verified. If it fails, fix the connection string before continuing — never
+run the migration against an unverified URL.
+
+**2b. Run the idempotent migration** (only after 2a succeeds):
 
 ```bash
 DATABASE_URL="<your-neon-connection-string>" npm run db:migrate
 ```
 
-- If your Neon database already has an admin account, nothing is seeded.
-- If it is empty, the first admin is created from `ADMIN_EMAIL` / `ADMIN_PASSWORD`
-  (set those two variables while running the command, or edit them after first login).
+### Exact migration impact (what it does / does not do)
+
+| Action | Impact on existing production data |
+| --- | --- |
+| `CREATE TABLE IF NOT EXISTS` (users, sessions, listings, listing_images, messages, payments, reports, settings, rate_limits) | Only creates a table when missing. Existing tables are **never** dropped, altered or emptied. |
+| `CREATE INDEX IF NOT EXISTS` (11 indexes incl. partial index for unread messages) | Only adds missing indexes. No rebuild of anything existing. |
+| Default settings seed (`ON CONFLICT DO NOTHING`) | Inserts only keys that are absent. Your existing `site_name`, `whatsapp_number`, `admin_online`, `offline_autoreply` values are **untouched**. |
+| Admin seed | Runs **only if zero admin-role users exist**. If any admin exists, it prints `admin seed skipped` and changes nothing. On a remote DB with no `ADMIN_PASSWORD` set, it generates a strong random password printed **once** — save it immediately. |
+| Housekeeping | Deletes only expired sessions and rate-limit rows older than 1 day. Users, listings, messages, payments are **never** deleted. |
+
+There are no `DROP`, `TRUNCATE`, `ALTER` or destructive `DELETE` statements
+in `scripts/schema.sql` or `scripts/migrate.mjs` — the full file list above is
+everything it executes.
 
 ## Step 3 — Connect Netlify
 
@@ -41,12 +72,23 @@ DATABASE_URL="<your-neon-connection-string>" npm run db:migrate
 2. Build settings are auto-detected from `netlify.toml` (build command `npm run build`, Next.js plugin enabled).
 3. Before deploying, go to **Site configuration → Environment variables** and add:
 
-   | Key | Value | Notes |
+   | Key | Required? | Value |
    | --- | --- | --- |
-   | `DATABASE_URL` | your Neon pooled connection string | Required |
-   | `SESSION_SECRET` | any long random hex string | Required — generate: `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"` |
+   | `DATABASE_URL` | **Required (the only required variable)** | Your Neon **pooled** connection string (`...ep-xxx-pooler...neon.tech/neondb?sslmode=require`). Pooled is important: Netlify Functions are short-lived and each instance opens its own pool. |
 
-   Optional (only if you want migration inside Netlify builds): `ADMIN_EMAIL`, `ADMIN_PASSWORD`.
+   Not required — for accuracy:
+
+   - `SESSION_SECRET` is **not used by this codebase** (sessions are random
+     opaque tokens, SHA-256 hashed in the database — no signing secret needed).
+     Setting it is harmless but has no effect. (Earlier revisions of this guide
+     listed it as required — that was wrong.)
+   - `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_USERNAME` are used **only** by
+     `npm run db:migrate` when seeding the very first admin into an empty
+     database. They do not affect the deployed site.
+   - Build-time note (verified): `npm run build` succeeds **without**
+     `DATABASE_URL` because every route is dynamic — the variable is needed at
+     runtime only. Set it before the first deploy anyway so the site works on
+     day one.
 
 4. Click **Deploy site**.
 
