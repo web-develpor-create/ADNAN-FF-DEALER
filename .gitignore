@@ -7,3 +7,4 @@ skills/
 __pycache__/
 data/
 /tmp
+.zcode-site/
