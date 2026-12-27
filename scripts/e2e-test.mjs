@@ -486,6 +486,18 @@ async function main() {
     check('non-owner cannot delete others listing (403)', forbiddenDelete.status === 403);
   }
 
+  console.log('\n== 11. Health endpoint ==');
+  {
+    const health = await guest.req('/api/health');
+    check('health endpoint returns 200 ok', health.status === 200 && health.data.ok === true);
+    check('health reports database up', health.data.db === 'up', JSON.stringify(health.data));
+    const blob = JSON.stringify(health.data);
+    check(
+      'health leaks no connection details',
+      blob.length < 120 && !/postgres|neon|host|connection string/i.test(blob)
+    );
+  }
+
   console.log('\n=========================================');
   console.log(`RESULT: ${passed} passed, ${failed} failed`);
   if (failures.length > 0) {

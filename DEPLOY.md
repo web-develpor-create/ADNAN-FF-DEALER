@@ -113,6 +113,11 @@ After the deploy finishes:
 
 ## Setting or replacing the admin password
 
+> **Important:** the running site never reads `ADMIN_PASSWORD` (or any
+> `ADMIN_*` variable). Login always verifies the typed password against the
+> bcrypt hash stored in `users.password_hash`. Setting `ADMIN_PASSWORD` in
+> Netlify has **no effect** on an already-created admin account.
+
 Two situations, two tools — both never store or print your plaintext password
 (the value exists only in your terminal's memory; only its bcrypt hash reaches
 the database).
@@ -149,6 +154,38 @@ the admin email** as explicit confirmation → updates only that row
 all existing admin sessions in the same transaction (forcing re-login
 everywhere). Any mismatch or error aborts with **zero** database changes.
 It never prints the password or hash and never writes them to a file.
+
+## Diagnosing a broken deployment (read-only)
+
+If the site loads but actions fail (login, listings, chat), the deployed
+functions cannot reach PostgreSQL. Check the health probe:
+
+```bash
+curl -s https://<your-site>.netlify.app/api/health
+```
+
+- `{"ok":true,"db":"up"}` — database reachable. Login problems at this point
+  are credential-level (wrong email/password) — use the admin diagnostic below.
+- `{"ok":true,"db":"down","reason":"DATABASE_URL is not set on this deployment"}` —
+  add `DATABASE_URL` under **Netlify → Site configuration → Environment
+  variables**, then **Deploys → Clear cache and deploy site** (environment
+  changes only apply to a fresh deploy).
+- `{"ok":true,"db":"down","reason":"database connection failed"}` — the
+  variable is set but the connection fails (wrong host/password, rotated
+  Neon credentials, or a paused/disabled Neon project). Compare the value
+  with the Neon dashboard **pooled** string incl. `?sslmode=require`.
+
+The probe never echoes connection details or driver errors.
+
+To inspect the admin account on any database (strictly read-only):
+
+```bash
+DATABASE_URL="postgresql://...neon.tech/neondb?sslmode=require" node scripts/check-admin-login.mjs
+```
+
+It lists admin accounts (never the full hash), active session counts, and can
+test whether a candidate password matches the stored hash via a hidden prompt.
+It cannot modify anything.
 
 ## How the app works in production
 
