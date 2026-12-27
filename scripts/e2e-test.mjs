@@ -323,7 +323,8 @@ async function main() {
     check('customer blocked from editing listings (403)', forbiddenPatch.status === 403);
 
     const stats = await admin.req('/api/admin/stats');
-    check('stats show totals correctly', stats.data.stats.total_users >= 3 && stats.data.stats.total_listings >= 1);
+    // total_users counts customer accounts only (role='user' excludes the admin)
+    check('stats show totals correctly', stats.data.stats.total_users >= 2 && stats.data.stats.total_listings >= 1);
     check('stats separate buy/sell/published', stats.data.stats.sell_listings >= 1 && stats.data.stats.published_listings >= 1);
     check('stats include 7-day trend', stats.data.trend.length === 7);
     check('stats show admin online', stats.data.adminOnline === true);
