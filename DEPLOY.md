@@ -84,7 +84,13 @@ everything it executes.
      listed it as required — that was wrong.)
    - `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_USERNAME` are used **only** by
      `npm run db:migrate` when seeding the very first admin into an empty
-     database. They do not affect the deployed site.
+     database. They do not affect the deployed site (verified: `src/` contains
+     zero references to them).
+     **Do not store the real admin password as `ADMIN_PASSWORD` in Netlify's
+     environment variables.** The deployed site never reads it, so setting it
+     there adds exposure for anyone with dashboard access and no benefit.
+     Set or change the real password with `scripts/set-admin-password.mjs`
+     (section below) instead.
    - Build-time note (verified): `npm run build` succeeds **without**
      `DATABASE_URL` because every route is dynamic — the variable is needed at
      runtime only. Set it before the first deploy anyway so the site works on

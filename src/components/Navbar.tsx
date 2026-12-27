@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, useCallback } from 'react';
+import { Logo, SITE_TAGLINE } from './Logo';
 
 interface Me {
   id: number;
@@ -60,19 +61,12 @@ export default function Navbar() {
     <header className="sticky top-0 z-40 border-b border-slate-100 bg-white/90 backdrop-blur">
       <nav className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
         {/* Logo */}
-        <Link href="/" className="flex items-center gap-2.5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-brand-500 to-brand-700 text-sm font-black text-white shadow-md">
-            AF
-          </span>
-          <span className="flex flex-col leading-none">
-            <span className="text-[15px] font-extrabold tracking-tight text-slate-900">
-              ADNAN FF DEALER
-            </span>
-            <span className="text-[10px] font-medium uppercase tracking-widest text-brand-600">
-              Free Fire ID Marketplace
-            </span>
-          </span>
-        </Link>
+        <Logo
+          href="/"
+          tagline={SITE_TAGLINE}
+          taglineClassName="hidden sm:block"
+          wordmarkClassName="text-sm sm:text-[15px]"
+        />
 
         {/* Desktop links */}
         <div className="hidden items-center gap-1 md:flex">

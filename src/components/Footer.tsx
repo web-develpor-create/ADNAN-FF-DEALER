@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { Logo } from './Logo';
 
 export default function Footer({
   siteName,
@@ -13,14 +14,7 @@ export default function Footer({
         <div className="grid gap-10 md:grid-cols-3">
           {/* Brand */}
           <div>
-            <div className="flex items-center gap-2.5">
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-brand-500 to-brand-700 text-sm font-black text-white">
-                AF
-              </span>
-              <span className="text-base font-extrabold tracking-tight text-slate-900">
-                {siteName}
-              </span>
-            </div>
+            <Logo siteName={siteName} wordmarkClassName="text-base" />
             <p className="mt-4 max-w-sm text-sm leading-relaxed text-slate-500">
               Pakistan&apos;s trusted marketplace for buying and selling Free Fire
               IDs. Real screenshots, transparent prices, and safe deals through

@@ -4,6 +4,7 @@ import { Suspense, useState, FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Spinner, InlineError } from '@/components/ui';
+import { LogoMark } from '@/components/Logo';
 
 function RegisterForm() {
   const router = useRouter();
@@ -52,9 +53,7 @@ function RegisterForm() {
     <div className="mx-auto w-full max-w-md animate-fade-in-up">
       <div className="rounded-2xl border border-slate-100 bg-white p-8 shadow-card">
         <div className="text-center">
-          <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-500 to-brand-700 text-lg font-black text-white shadow-md">
-            AF
-          </span>
+          <LogoMark size="md" className="mx-auto" />
           <h1 className="mt-4 text-2xl font-black tracking-tight text-slate-900">Create account</h1>
           <p className="mt-1.5 text-sm text-slate-500">
             Join ADNAN FF DEALER to buy and sell Free Fire IDs
