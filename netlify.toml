@@ -1,5 +1,9 @@
 [build]
-  command = "npm run build"
+  # The migration runs first: it is idempotent and non-destructive
+  # (CREATE ... IF NOT EXISTS only — see the impact table in DEPLOY.md).
+  # It needs DATABASE_URL visible to the Builds scope; a failed migration
+  # fails the build and Netlify keeps serving the previous deploy.
+  command = "node scripts/migrate.mjs && npm run build"
   publish = ".next"
 
 [[plugins]]

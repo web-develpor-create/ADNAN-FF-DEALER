@@ -52,6 +52,10 @@ run the migration against an unverified URL.
 DATABASE_URL="<your-neon-connection-string>" npm run db:migrate
 ```
 
+Netlify applies this same migration automatically before **every** build (see
+Step 3) — the manual command here is for non-Netlify setups, or when you want
+the schema applied ahead of a deploy.
+
 ### Exact migration impact (what it does / does not do)
 
 | Action | Impact on existing production data |
@@ -69,12 +73,14 @@ everything it executes.
 ## Step 3 — Connect Netlify
 
 1. Netlify Dashboard → **Add new site** → **Import an existing project** → pick your GitHub repo.
-2. Build settings are auto-detected from `netlify.toml` (build command `npm run build`, Next.js plugin enabled).
+2. Build settings are auto-detected from `netlify.toml` (build command
+   `node scripts/migrate.mjs && npm run build` — idempotent schema bootstrap
+   followed by the Next.js build — with the Next.js plugin enabled).
 3. Before deploying, go to **Site configuration → Environment variables** and add:
 
    | Key | Required? | Value |
    | --- | --- | --- |
-   | `DATABASE_URL` | **Required (the only required variable)** | Your Neon **pooled** connection string (`...ep-xxx-pooler...neon.tech/neondb?sslmode=require`). Pooled is important: Netlify Functions are short-lived and each instance opens its own pool. |
+   | `DATABASE_URL` | **Required (the only required variable)** | Your Neon **pooled** connection string (`...ep-xxx-pooler...neon.tech/neondb?sslmode=require`). Pooled is important: Netlify Functions are short-lived and each instance opens its own pool. It must also be visible to the **Builds** scope — the build runs the migration, which needs it. |
 
    Not required — for accuracy:
 
@@ -83,18 +89,29 @@ everything it executes.
      Setting it is harmless but has no effect. (Earlier revisions of this guide
      listed it as required — that was wrong.)
    - `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_USERNAME` are used **only** by
-     `npm run db:migrate` when seeding the very first admin into an empty
-     database. They do not affect the deployed site (verified: `src/` contains
-     zero references to them).
-     **Do not store the real admin password as `ADMIN_PASSWORD` in Netlify's
-     environment variables.** The deployed site never reads it, so setting it
-     there adds exposure for anyone with dashboard access and no benefit.
-     Set or change the real password with `scripts/set-admin-password.mjs`
-     (section below) instead.
-   - Build-time note (verified): `npm run build` succeeds **without**
-     `DATABASE_URL` because every route is dynamic — the variable is needed at
-     runtime only. Set it before the first deploy anyway so the site works on
-     day one.
+     the migration when seeding the very first admin into an empty database
+     (the build-time migration included). They do not affect the deployed
+     site (verified: `src/` contains zero references to them).
+     First-deploy seeding flow: set `ADMIN_PASSWORD` to the password you want
+     **temporarily**, deploy, verify you can log in, then **delete the
+     variable**. The seed uses it silently (never echoed to logs) and the
+     running site never reads it again.
+     **Do not keep the real admin password stored as `ADMIN_PASSWORD`
+     long-term.** Once an admin exists, the variable is ignored — delete it.
+     Rotate the password later with `scripts/set-admin-password.mjs`
+     (section below).
+     If you deploy without `ADMIN_PASSWORD`, the migration generates a strong
+     random password and prints it **once** in the build log (Netlify →
+     Deploys → open the deploy → build log). Retrieve it from there, log in,
+     and rotate it later with the script.
+   - Build-time note: the Next.js build itself succeeds **without**
+     `DATABASE_URL` because every route is dynamic — but the **migration step
+     now precedes it** and connects to PostgreSQL, so the overall build
+     **requires** `DATABASE_URL` visible to the Builds scope. If the build
+     fails with `DATABASE_URL is not set`, fix the variable's scopes
+     (Netlify → Site configuration → Environment variables → the variable) and
+     retry the deploy. A failed build never touches the live site — Netlify
+     keeps serving the previous deploy.
 
 4. Click **Deploy site**.
 
@@ -102,11 +119,12 @@ everything it executes.
 
 After the deploy finishes:
 
-1. Open the site URL → homepage loads with listings.
-2. `/login` → sign in with the admin account → you are redirected and the navbar shows **Admin**.
-3. `/dashboard` → stat cards, chat inbox, listings, users, payments, reports, settings all respond.
-4. `/sell` → submit a listing with screenshots → it is published instantly on `/listings`.
-5. `/chat` from another browser/account → send a message while you are **offline in the dashboard** → the offline auto-reply appears.
+1. `GET <site>/api/health` → `{"ok":true,"db":"up"}` (deployment + database connectivity in one check; details in "Diagnosing a broken deployment" below).
+2. Open the site URL → homepage loads with listings.
+3. `/login` → sign in with the admin account → you are redirected and the navbar shows **Admin**.
+4. `/dashboard` → stat cards, chat inbox, listings, users, payments, reports, settings all respond.
+5. `/sell` → submit a listing with screenshots → it is published instantly on `/listings`.
+6. `/chat` from another browser/account → send a message while you are **offline in the dashboard** → the offline auto-reply appears.
 
 > Per the project rules, deployment is only "done" after you verify the live
 > URL yourself. Netlify shows the deploy log if anything fails.
@@ -204,6 +222,8 @@ It cannot modify anything.
 - `npm run db:boot` starts the embedded dev PostgreSQL (port 5433).
 - `npm run db:migrate` applies the schema.
 - `npm run dev` starts Next.js on port 3000.
-- The sandbox's placeholder `DATABASE_URL` (a `file:` SQLite path) is
-  overridden at process launch — see `scripts/dev-db.mjs`. On Netlify the
-  real Neon `DATABASE_URL` is used with no code changes.
+- The sandbox's `.env` holds the local dev URL
+  (`postgresql://adnan:adnan@127.0.0.1:5433/adnan_ff` — the same credentials
+  defined in `scripts/dev-db.mjs`; local-only, gitignored, never used on
+  Netlify). On Netlify the real Neon `DATABASE_URL` is used with no code
+  changes.
