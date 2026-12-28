@@ -9,7 +9,7 @@ export default function Footer({
   contactEmail: string;
 }) {
   return (
-    <footer className="border-t border-slate-100 bg-slate-50">
+    <footer className="border-t border-line/70 bg-canvas-2/70">
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6">
         <div className="grid gap-10 md:grid-cols-3">
           {/* Brand */}
@@ -63,7 +63,7 @@ export default function Footer({
                   {contactEmail}
                 </a>
               </li>
-              <li className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-800">
+              <li className="badge-warn rounded-xl p-3 text-xs leading-relaxed">
                 <strong className="font-bold">Safety first:</strong> We never ask
                 for your Gmail or Free Fire password in listing forms. Account
                 transfer details are only discussed privately with our admin
@@ -73,7 +73,7 @@ export default function Footer({
           </div>
         </div>
 
-        <div className="mt-10 flex flex-col items-center justify-between gap-3 border-t border-slate-200 pt-6 text-xs text-slate-400 sm:flex-row">
+        <div className="mt-10 flex flex-col items-center justify-between gap-3 border-t border-line/70 pt-6 text-xs text-n-400 sm:flex-row">
           <span>
             © {new Date().getFullYear()} {siteName}. All rights reserved.
           </span>

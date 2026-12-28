@@ -82,7 +82,7 @@ export default function ManageUsersPage() {
 
       <InlineError message={error} />
 
-      <div className="mt-4 overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-card">
+      <div className="mt-4 overflow-hidden rounded-2xl border border-slate-100 bg-surface shadow-card">
         {users === null ? (
           <div className="flex items-center justify-center py-16">
             <Spinner className="text-brand-600" />
@@ -135,7 +135,7 @@ export default function ManageUsersPage() {
                       <span className="flex items-center gap-1.5 text-xs text-slate-500">
                         <span
                           className={`h-2 w-2 rounded-full ${
-                            isRecentlyActive(u.last_active_at) ? 'bg-emerald-500' : 'bg-slate-300'
+                            isRecentlyActive(u.last_active_at) ? 'bg-emerald-500/120' : 'bg-slate-300'
                           }`}
                         />
                         {u.last_active_at ? formatDate(u.last_active_at) : 'never'}
@@ -145,8 +145,8 @@ export default function ManageUsersPage() {
                       <span
                         className={`rounded-full px-2.5 py-1 text-[11px] font-bold uppercase ring-1 ${
                           u.is_banned
-                            ? 'bg-red-50 text-red-600 ring-red-200'
-                            : 'bg-emerald-50 text-emerald-700 ring-emerald-200'
+                            ? 'bg-red-500/12 text-red-400 ring-red-200'
+                            : 'bg-emerald-500/12 text-emerald-400 ring-emerald-200'
                         }`}
                       >
                         {u.is_banned ? 'Banned' : 'Active'}
@@ -158,8 +158,8 @@ export default function ManageUsersPage() {
                         disabled={busy === u.id}
                         className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-colors disabled:opacity-50 ${
                           u.is_banned
-                            ? 'border border-emerald-200 text-emerald-700 hover:bg-emerald-50'
-                            : 'border border-red-200 text-red-600 hover:bg-red-50'
+                            ? 'border border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/12'
+                            : 'border border-red-500/30 text-red-400 hover:bg-red-500/12'
                         }`}
                       >
                         {busy === u.id ? '…' : u.is_banned ? 'Unban' : 'Ban'}

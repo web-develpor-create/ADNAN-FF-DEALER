@@ -26,8 +26,8 @@ interface ListingOption {
 }
 
 const STATUS_STYLES: Record<string, string> = {
-  pending: 'bg-amber-50 text-amber-700 ring-amber-200',
-  completed: 'bg-emerald-50 text-emerald-700 ring-emerald-200',
+  pending: 'bg-amber-500/12 text-amber-400 ring-amber-200',
+  completed: 'bg-emerald-500/12 text-emerald-400 ring-emerald-200',
   refunded: 'bg-slate-100 text-slate-500 ring-slate-200'
 };
 
@@ -150,7 +150,7 @@ export default function PaymentsPage() {
 
       <InlineError message={error} />
 
-      <div className="mt-5 overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-card">
+      <div className="mt-5 overflow-hidden rounded-2xl border border-slate-100 bg-surface shadow-card">
         {payments === null ? (
           <div className="flex justify-center py-16">
             <Spinner className="text-brand-600" />
@@ -215,7 +215,7 @@ export default function PaymentsPage() {
                       <button
                         onClick={() => removePayment(p)}
                         disabled={busy}
-                        className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-bold text-red-600 transition-colors hover:bg-red-50 disabled:opacity-50"
+                        className="rounded-lg border border-red-500/30 px-3 py-1.5 text-xs font-bold text-red-400 transition-colors hover:bg-red-500/12 disabled:opacity-50"
                       >
                         Delete
                       </button>
@@ -235,7 +235,7 @@ export default function PaymentsPage() {
           onClick={() => !busy && setShowModal(false)}
         >
           <div
-            className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl"
+            className="w-full max-w-md rounded-2xl bg-surface p-6 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <h3 className="text-lg font-bold text-slate-900">Record a payment</h3>

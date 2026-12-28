@@ -97,7 +97,7 @@ export default async function ListingDetailPage({
         <div className="animate-fade-in">
           <Gallery imageIds={imageIds} title={listing.title} />
 
-          <div className="mt-6 rounded-2xl border border-slate-100 bg-white p-6 shadow-card">
+          <div className="mt-6 rounded-2xl border border-slate-100 bg-surface p-6 shadow-card">
             <h2 className="text-lg font-bold text-slate-900">Description</h2>
             <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-slate-600">
               {listing.description}
@@ -105,16 +105,16 @@ export default async function ListingDetailPage({
           </div>
 
           {/* Safety notice */}
-          <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-5">
+          <div className="mt-4 rounded-2xl border border-amber-500/30 bg-amber-500/12 p-5">
             <div className="flex items-start gap-3">
-              <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-600">
+              <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-500/20 text-amber-400">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
                   <path d="M12 9v4m0 4h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" />
                 </svg>
               </span>
               <div>
-                <h3 className="text-sm font-bold text-amber-800">Stay safe when buying</h3>
-                <p className="mt-1 text-xs leading-relaxed text-amber-700">
+                <h3 className="text-sm font-bold text-amber-400">Stay safe when buying</h3>
+                <p className="mt-1 text-xs leading-relaxed text-amber-400">
                   Never share your Gmail password, Free Fire password, or OTP codes in
                   public — this website will never ask for them in forms either. All
                   account-transfer steps happen privately with our admin after the
@@ -127,11 +127,11 @@ export default async function ListingDetailPage({
 
         {/* RIGHT: info card */}
         <div className="animate-fade-in-up">
-          <div className="rounded-2xl border border-slate-100 bg-white p-6 shadow-card">
+          <div className="rounded-2xl border border-slate-100 bg-surface p-6 shadow-card">
             <div className="flex items-center gap-2">
               <span
                 className={`rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-white ${
-                  isSell ? 'bg-emerald-500' : 'bg-amber-500'
+                  isSell ? 'bg-emerald-500/120' : 'bg-amber-500/120'
                 }`}
               >
                 {isSell ? 'For Sale' : 'Wanted'}
@@ -159,7 +159,7 @@ export default async function ListingDetailPage({
             <div className="mt-6 grid grid-cols-2 gap-3">
               {[
                 { label: 'Account level', value: `Level ${listing.account_level}`, accent: 'text-brand-700' },
-                { label: 'Rank', value: listing.rank, accent: 'text-indigo-600' },
+                { label: 'Rank', value: listing.rank, accent: 'text-brand-300' },
                 { label: 'Published', value: formatDate(listing.created_at), accent: 'text-slate-700' },
                 { label: 'Screenshots', value: `${imageIds.length} attached`, accent: 'text-slate-700' },
                 { label: 'Views', value: `${listing.views + 1}`, accent: 'text-slate-700' },
@@ -205,7 +205,7 @@ export default async function ListingDetailPage({
                   )}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 py-3.5 text-sm font-bold text-emerald-700 transition-colors hover:bg-emerald-100"
+                  className="flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/12 py-3.5 text-sm font-bold text-emerald-400 transition-colors hover:bg-emerald-500/20"
                 >
                   Ask on WhatsApp
                 </a>

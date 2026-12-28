@@ -51,7 +51,7 @@ function RegisterForm() {
 
   return (
     <div className="mx-auto w-full max-w-md animate-fade-in-up">
-      <div className="rounded-2xl border border-slate-100 bg-white p-8 shadow-card">
+      <div className="rounded-2xl border border-slate-100 bg-surface p-8 shadow-card">
         <div className="text-center">
           <LogoMark size="md" className="mx-auto" />
           <h1 className="mt-4 text-2xl font-black tracking-tight text-slate-900">Create account</h1>
@@ -141,7 +141,7 @@ function RegisterForm() {
               {passwordChecks.map((check) => (
                 <span
                   key={check.label}
-                  className={`text-xs font-medium ${check.ok ? 'text-emerald-600' : 'text-slate-400'}`}
+                  className={`text-xs font-medium ${check.ok ? 'text-emerald-400' : 'text-slate-400'}`}
                 >
                   {check.ok ? '✓' : '•'} {check.label}
                 </span>

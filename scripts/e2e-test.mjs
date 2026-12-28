@@ -258,6 +258,20 @@ async function main() {
     check('admin inbox shows customer thread', myThread !== undefined);
     check('admin inbox unread count correct', myThread?.unreadCount === 2);
 
+    // admin navbar badge = total unread customer messages (was always 0 before the fix)
+    const adminMe = await admin.req('/api/auth/me');
+    check('admin /api/auth/me returns total inbox unread', adminMe.data.unreadCount === 2, `got ${adminMe.data.unreadCount}`);
+
+    // /chat page for an ADMIN must redirect to the inbox (root cause of the
+    // "admin sees No messages yet" bug — it used to render the admin's own thread)
+    const adminChatPage = await admin.req('/chat');
+    const loc = adminChatPage.res.headers.get('location') ?? '';
+    check('admin visiting /chat is redirected to inbox', adminChatPage.status >= 300 && adminChatPage.status < 400 && loc.includes('/dashboard/chat'), `status=${adminChatPage.status} loc=${loc}`);
+
+    // /chat page for a CUSTOMER still renders the chat UI (200, not a redirect)
+    const custChatPage = await customer.req('/chat');
+    check('customer /chat page renders normally', custChatPage.status === 200);
+
     // customer cannot read admin threads list
     const forbidden = await customer.req('/api/chat/threads');
     check('customer blocked from admin inbox (403)', forbidden.status === 403);

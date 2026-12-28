@@ -83,13 +83,13 @@ export default async function AdminOverviewPage() {
         <span
           className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-bold ${
             adminStatus.online
-              ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200'
+              ? 'bg-emerald-500/12 text-emerald-400 ring-1 ring-emerald-200'
               : 'bg-slate-100 text-slate-500 ring-1 ring-slate-200'
           }`}
         >
           <span
             className={`h-2.5 w-2.5 rounded-full ${
-              adminStatus.online ? 'animate-pulse-soft bg-emerald-500' : 'bg-slate-400'
+              adminStatus.online ? 'animate-pulse-soft bg-emerald-500/120' : 'bg-slate-400'
             }`}
           />
           Admin {adminStatus.online ? 'online' : 'offline'}
@@ -102,7 +102,7 @@ export default async function AdminOverviewPage() {
           <Link
             key={card.label}
             href={card.href}
-            className="card-lift group relative overflow-hidden rounded-2xl border border-slate-100 bg-white p-5 shadow-card"
+            className="card-lift group relative overflow-hidden rounded-2xl border border-slate-100 bg-surface p-5 shadow-card"
           >
             <div className={`absolute inset-x-0 top-0 h-1 bg-gradient-to-r ${card.color}`} />
             <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
@@ -116,7 +116,7 @@ export default async function AdminOverviewPage() {
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[1.4fr_1fr]">
         {/* Trend chart (CSS bars) */}
-        <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-card">
+        <div className="rounded-2xl border border-slate-100 bg-surface p-5 shadow-card">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-bold uppercase tracking-wider text-slate-400">
               Listings — last 7 days
@@ -139,18 +139,18 @@ export default async function AdminOverviewPage() {
         </div>
 
         {/* Payments summary */}
-        <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-card">
+        <div className="rounded-2xl border border-slate-100 bg-surface p-5 shadow-card">
           <h2 className="text-sm font-bold uppercase tracking-wider text-slate-400">
             Payments recorded
           </h2>
           <div className="mt-4 space-y-3">
-            <div className="flex items-center justify-between rounded-xl bg-emerald-50 p-4">
-              <span className="text-sm font-semibold text-emerald-700">Completed</span>
-              <span className="text-lg font-black text-emerald-700">{formatPKR(p.completed_sum)}</span>
+            <div className="flex items-center justify-between rounded-xl bg-emerald-500/12 p-4">
+              <span className="text-sm font-semibold text-emerald-400">Completed</span>
+              <span className="text-lg font-black text-emerald-400">{formatPKR(p.completed_sum)}</span>
             </div>
-            <div className="flex items-center justify-between rounded-xl bg-amber-50 p-4">
-              <span className="text-sm font-semibold text-amber-700">Pending</span>
-              <span className="text-lg font-black text-amber-700">{formatPKR(p.pending_sum)}</span>
+            <div className="flex items-center justify-between rounded-xl bg-amber-500/12 p-4">
+              <span className="text-sm font-semibold text-amber-400">Pending</span>
+              <span className="text-lg font-black text-amber-400">{formatPKR(p.pending_sum)}</span>
             </div>
             <div className="flex items-center justify-between rounded-xl bg-slate-50 p-4">
               <span className="text-sm font-semibold text-slate-600">Records</span>
@@ -167,7 +167,7 @@ export default async function AdminOverviewPage() {
       </div>
 
       {/* Latest listings */}
-      <div className="mt-6 rounded-2xl border border-slate-100 bg-white shadow-card">
+      <div className="mt-6 rounded-2xl border border-slate-100 bg-surface shadow-card">
         <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
           <h2 className="text-sm font-bold uppercase tracking-wider text-slate-400">
             Latest listings
@@ -189,8 +189,8 @@ export default async function AdminOverviewPage() {
                 <span
                   className={`rounded-md px-2 py-1 text-[10px] font-bold uppercase ${
                     l.listing_type === 'sell'
-                      ? 'bg-emerald-50 text-emerald-600'
-                      : 'bg-amber-50 text-amber-600'
+                      ? 'bg-emerald-500/12 text-emerald-400'
+                      : 'bg-amber-500/12 text-amber-400'
                   }`}
                 >
                   {l.listing_type}

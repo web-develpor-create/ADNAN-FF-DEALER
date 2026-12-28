@@ -28,8 +28,16 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
-  themeColor: '#2563eb'
+  themeColor: '#050710'
 };
+
+/** Runs before paint: applies the saved theme with zero flash of wrong colors. */
+const themeInit = `(() => {
+  try {
+    const t = localStorage.getItem('afd-theme') || 'midnight';
+    document.documentElement.dataset.theme = t;
+  } catch {}
+})();`;
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   let siteName = 'ADNAN FF DEALER';
@@ -46,12 +54,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   }
 
   return (
-    <html lang="en">
+    <html lang="en" data-theme="midnight" suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: themeInit }} />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link
-          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap"
+          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Sora:wght@600;700;800&display=swap"
           rel="stylesheet"
         />
       </head>

@@ -51,7 +51,7 @@ export default function Gallery({ imageIds, title }: { imageIds: number[]; title
             <button
               onClick={prev}
               aria-label="Previous screenshot"
-              className="absolute left-3 top-1/2 -translate-y-1/2 rounded-full bg-white/90 p-2 text-slate-700 opacity-0 shadow-lg transition-all hover:bg-white group-hover:opacity-100"
+              className="absolute left-3 top-1/2 -translate-y-1/2 rounded-full bg-surface/90 p-2 text-slate-700 opacity-0 shadow-lg transition-all hover:bg-surface group-hover:opacity-100"
             >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
                 <path d="m15 18-6-6 6-6" />
@@ -60,7 +60,7 @@ export default function Gallery({ imageIds, title }: { imageIds: number[]; title
             <button
               onClick={next}
               aria-label="Next screenshot"
-              className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full bg-white/90 p-2 text-slate-700 opacity-0 shadow-lg transition-all hover:bg-white group-hover:opacity-100"
+              className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full bg-surface/90 p-2 text-slate-700 opacity-0 shadow-lg transition-all hover:bg-surface group-hover:opacity-100"
             >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
                 <path d="m9 18 6-6-6-6" />
@@ -115,7 +115,7 @@ export default function Gallery({ imageIds, title }: { imageIds: number[]; title
         >
           <button
             aria-label="Close fullscreen"
-            className="absolute right-4 top-4 rounded-full bg-white/10 p-2.5 text-white transition-colors hover:bg-white/20"
+            className="absolute right-4 top-4 rounded-full bg-surface/10 p-2.5 text-white transition-colors hover:bg-surface/20"
           >
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
               <path d="M18 6 6 18M6 6l12 12" />
@@ -130,7 +130,7 @@ export default function Gallery({ imageIds, title }: { imageIds: number[]; title
                   prev();
                 }}
                 aria-label="Previous screenshot"
-                className="absolute left-4 rounded-full bg-white/10 p-3 text-white transition-colors hover:bg-white/20"
+                className="absolute left-4 rounded-full bg-surface/10 p-3 text-white transition-colors hover:bg-surface/20"
               >
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
                   <path d="m15 18-6-6 6-6" />
@@ -142,7 +142,7 @@ export default function Gallery({ imageIds, title }: { imageIds: number[]; title
                   next();
                 }}
                 aria-label="Next screenshot"
-                className="absolute right-4 rounded-full bg-white/10 p-3 text-white transition-colors hover:bg-white/20"
+                className="absolute right-4 rounded-full bg-surface/10 p-3 text-white transition-colors hover:bg-surface/20"
               >
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
                   <path d="m9 18 6-6-6-6" />

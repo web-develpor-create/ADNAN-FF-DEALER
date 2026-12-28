@@ -101,7 +101,7 @@ export default function SettingsPage() {
 
       <form onSubmit={save} className="mt-6 max-w-2xl space-y-5">
         {/* Availability */}
-        <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-card sm:p-6">
+        <div className="rounded-2xl border border-slate-100 bg-surface p-5 shadow-card sm:p-6">
           <h2 className="text-sm font-bold uppercase tracking-wider text-slate-400">
             Chat availability
           </h2>
@@ -118,12 +118,12 @@ export default function SettingsPage() {
               type="button"
               onClick={toggleOnline}
               className={`relative h-8 w-14 rounded-full transition-colors ${
-                settings.admin_online === 'true' ? 'bg-emerald-500' : 'bg-slate-300'
+                settings.admin_online === 'true' ? 'bg-emerald-500/120' : 'bg-slate-300'
               }`}
               aria-label="Toggle admin online"
             >
               <span
-                className={`absolute top-1 h-6 w-6 rounded-full bg-white shadow transition-all ${
+                className={`absolute top-1 h-6 w-6 rounded-full bg-surface shadow transition-all ${
                   settings.admin_online === 'true' ? 'left-7' : 'left-1'
                 }`}
               />
@@ -132,7 +132,7 @@ export default function SettingsPage() {
         </div>
 
         {/* Site identity */}
-        <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-card sm:p-6">
+        <div className="rounded-2xl border border-slate-100 bg-surface p-5 shadow-card sm:p-6">
           <h2 className="text-sm font-bold uppercase tracking-wider text-slate-400">
             Site identity & contact
           </h2>
@@ -177,7 +177,7 @@ export default function SettingsPage() {
         </div>
 
         {/* Auto reply */}
-        <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-card sm:p-6">
+        <div className="rounded-2xl border border-slate-100 bg-surface p-5 shadow-card sm:p-6">
           <h2 className="text-sm font-bold uppercase tracking-wider text-slate-400">
             Offline auto-reply message
           </h2>
@@ -198,7 +198,7 @@ export default function SettingsPage() {
 
         <InlineError message={error} />
         {success && (
-          <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700 animate-fade-in">
+          <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/12 px-4 py-3 text-sm font-medium text-emerald-400 animate-fade-in">
             {success}
           </div>
         )}

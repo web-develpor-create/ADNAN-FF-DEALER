@@ -92,10 +92,10 @@ export default function CustomerChat({ username }: { username: string }) {
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
-      <div className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-card">
+      <div className="overflow-hidden rounded-2xl border border-slate-100 bg-surface shadow-card">
         {/* Header */}
         <div className="flex items-center gap-3 border-b border-slate-100 bg-gradient-to-r from-brand-600 to-brand-700 px-5 py-4 text-white">
-          <span className="relative flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-sm font-black">
+          <span className="relative flex h-10 w-10 items-center justify-center rounded-full bg-surface/15 text-sm font-black">
             A
             <span
               className={`absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-brand-700 ${
@@ -105,7 +105,7 @@ export default function CustomerChat({ username }: { username: string }) {
           </span>
           <div className="flex-1">
             <div className="text-sm font-bold">ADNAN FF DEALER — Admin</div>
-            <div className="flex items-center gap-1.5 text-xs text-brand-100">
+            <div className="flex items-center gap-1.5 text-xs text-white/80">
               <span
                 className={`h-1.5 w-1.5 rounded-full ${
                   adminOnline ? 'animate-pulse-soft bg-emerald-400' : 'bg-slate-300'
@@ -114,7 +114,7 @@ export default function CustomerChat({ username }: { username: string }) {
               {adminOnline ? 'Online — replies in minutes' : 'Offline — messages are received and answered when back'}
             </div>
           </div>
-          <span className="hidden rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold sm:block">
+          <span className="hidden rounded-full bg-surface/10 px-3 py-1.5 text-xs font-semibold sm:block">
             You: {username}
           </span>
         </div>
@@ -171,7 +171,7 @@ export default function CustomerChat({ username }: { username: string }) {
         </div>
 
         {/* Input */}
-        <form onSubmit={send} className="border-t border-slate-100 bg-white p-3">
+        <form onSubmit={send} className="border-t border-slate-100 bg-surface p-3">
           <InlineError message={error} />
           <div className="mt-1 flex gap-2">
             <input

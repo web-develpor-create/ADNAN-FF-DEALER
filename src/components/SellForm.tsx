@@ -117,16 +117,16 @@ export default function SellForm() {
   /* ---------- Success state ---------- */
   if (publishedId) {
     return (
-      <div className="mt-8 rounded-2xl border border-emerald-200 bg-emerald-50 p-8 text-center shadow-card animate-fade-in-up">
-        <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
+      <div className="mt-8 rounded-2xl border border-emerald-500/30 bg-emerald-500/12 p-8 text-center shadow-card animate-fade-in-up">
+        <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-400">
           <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
             <path d="M20 6 9 17l-5-5" />
           </svg>
         </span>
-        <h2 className="mt-4 text-2xl font-black tracking-tight text-emerald-900">
+        <h2 className="mt-4 text-2xl font-black tracking-tight text-emerald-300">
           Listing published successfully!
         </h2>
-        <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-emerald-700">
+        <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-emerald-400">
           Your Free Fire ID is now live and visible to all visitors. Its unique
           listing ID is <span className="font-mono font-bold">{publishedId}</span>.
           Interested buyers will contact you through the private admin chat.
@@ -148,13 +148,13 @@ export default function SellForm() {
               setDescription('');
               setImages([]);
             }}
-            className="rounded-xl border border-emerald-300 px-6 py-3 text-sm font-bold text-emerald-700 transition-colors hover:bg-emerald-100"
+            className="rounded-xl border border-emerald-300 px-6 py-3 text-sm font-bold text-emerald-400 transition-colors hover:bg-emerald-500/20"
           >
             Submit another ID
           </button>
           <button
             onClick={() => router.push('/listings')}
-            className="rounded-xl px-6 py-3 text-sm font-bold text-emerald-700 underline-offset-2 hover:underline"
+            className="rounded-xl px-6 py-3 text-sm font-bold text-emerald-400 underline-offset-2 hover:underline"
           >
             Browse marketplace
           </button>
@@ -167,7 +167,7 @@ export default function SellForm() {
   return (
     <form onSubmit={onSubmit} className="mt-6 space-y-5">
       {/* Listing type */}
-      <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-card sm:p-6">
+      <div className="rounded-2xl border border-slate-100 bg-surface p-5 shadow-card sm:p-6">
         <h2 className="text-sm font-bold uppercase tracking-wider text-slate-400">
           Listing type
         </h2>
@@ -185,9 +185,9 @@ export default function SellForm() {
               className={`rounded-xl border-2 p-4 text-left transition-all ${
                 listingType === option.value
                   ? option.value === 'sell'
-                    ? 'border-emerald-500 bg-emerald-50'
-                    : 'border-amber-500 bg-amber-50'
-                  : 'border-slate-200 bg-white hover:border-slate-300'
+                    ? 'border-emerald-500 bg-emerald-500/12'
+                    : 'border-amber-500 bg-amber-500/12'
+                  : 'border-slate-200 bg-surface hover:border-slate-300'
               }`}
             >
               <span className="block text-sm font-bold text-slate-900">{option.label}</span>
@@ -198,7 +198,7 @@ export default function SellForm() {
       </div>
 
       {/* Account details */}
-      <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-card sm:p-6">
+      <div className="rounded-2xl border border-slate-100 bg-surface p-5 shadow-card sm:p-6">
         <h2 className="text-sm font-bold uppercase tracking-wider text-slate-400">
           Account details
         </h2>
@@ -296,7 +296,7 @@ export default function SellForm() {
       </div>
 
       {/* Screenshots uploader */}
-      <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-card sm:p-6">
+      <div className="rounded-2xl border border-slate-100 bg-surface p-5 shadow-card sm:p-6">
         <h2 className="text-sm font-bold uppercase tracking-wider text-slate-400">
           Screenshots <span className="text-red-500">*</span>
         </h2>

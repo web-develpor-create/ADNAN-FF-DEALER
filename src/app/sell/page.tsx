@@ -19,7 +19,7 @@ export default async function SellPage({
   if (!user) {
     return (
       <div className="mx-auto max-w-2xl px-4 py-16 sm:px-6">
-        <div className="rounded-2xl border border-slate-100 bg-white p-8 text-center shadow-card animate-fade-in-up">
+        <div className="rounded-2xl border border-slate-100 bg-surface p-8 text-center shadow-card animate-fade-in-up">
           <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-50 text-brand-600">
             <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
               <rect x="3" y="11" width="18" height="10" rx="2" />
@@ -66,7 +66,7 @@ export default async function SellPage({
         </div>
       )}
 
-      <div className="mt-6 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs leading-relaxed text-amber-800">
+      <div className="mt-6 rounded-2xl border border-amber-500/30 bg-amber-500/12 p-4 text-xs leading-relaxed text-amber-400">
         <strong className="font-bold">Important security notice:</strong> Never enter
         your Gmail password, Free Fire password, or OTP codes in this form. This
         website never stores account passwords. Account transfer details are only

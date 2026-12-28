@@ -1,3 +1,4 @@
+import { redirect } from 'next/navigation';
 import { getSessionUser } from '@/lib/auth';
 import CustomerChat from '@/components/CustomerChat';
 
@@ -12,7 +13,7 @@ export default async function ChatPage() {
   if (!user) {
     return (
       <div className="mx-auto max-w-2xl px-4 py-16 sm:px-6">
-        <div className="rounded-2xl border border-slate-100 bg-white p-8 text-center shadow-card animate-fade-in-up">
+        <div className="rounded-2xl border border-slate-100 bg-surface p-8 text-center shadow-card animate-fade-in-up">
           <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-50 text-brand-600">
             <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
               <path d="M21 12a8 8 0 1 0-3.5 6.6L21 21l-1.2-3.4A7.97 7.97 0 0 0 21 12Z" />
@@ -42,6 +43,12 @@ export default async function ChatPage() {
         </div>
       </div>
     );
+  }
+
+  // Admins have their own customer inbox — the customer thread UI would
+  // silently show the admin's own (always empty) thread and hide the inbox.
+  if (user.role === 'admin') {
+    redirect('/dashboard/chat');
   }
 
   return <CustomerChat username={user.username} />;

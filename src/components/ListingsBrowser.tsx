@@ -150,7 +150,7 @@ export default function ListingsBrowser() {
           <select
             value={filters.type}
             onChange={(e) => setFilter({ type: e.target.value })}
-            className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-sm outline-none focus:border-brand-500"
+            className="w-full rounded-lg border border-slate-200 bg-surface px-2.5 py-2 text-sm outline-none focus:border-brand-500"
           >
             <option value="all">All types</option>
             <option value="sell">For sale</option>
@@ -168,7 +168,7 @@ export default function ListingsBrowser() {
             value={filters.minPrice}
             onChange={(e) => setFilter({ minPrice: e.target.value })}
             placeholder="0"
-            className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-sm outline-none focus:border-brand-500"
+            className="w-full rounded-lg border border-slate-200 bg-surface px-2.5 py-2 text-sm outline-none focus:border-brand-500"
           />
         </label>
 
@@ -182,7 +182,7 @@ export default function ListingsBrowser() {
             value={filters.maxPrice}
             onChange={(e) => setFilter({ maxPrice: e.target.value })}
             placeholder="Any"
-            className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-sm outline-none focus:border-brand-500"
+            className="w-full rounded-lg border border-slate-200 bg-surface px-2.5 py-2 text-sm outline-none focus:border-brand-500"
           />
         </label>
 
@@ -197,7 +197,7 @@ export default function ListingsBrowser() {
             value={filters.minLevel}
             onChange={(e) => setFilter({ minLevel: e.target.value })}
             placeholder="Any"
-            className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-sm outline-none focus:border-brand-500"
+            className="w-full rounded-lg border border-slate-200 bg-surface px-2.5 py-2 text-sm outline-none focus:border-brand-500"
           />
         </label>
 
@@ -208,7 +208,7 @@ export default function ListingsBrowser() {
           <select
             value={filters.rank}
             onChange={(e) => setFilter({ rank: e.target.value })}
-            className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-sm outline-none focus:border-brand-500"
+            className="w-full rounded-lg border border-slate-200 bg-surface px-2.5 py-2 text-sm outline-none focus:border-brand-500"
           >
             <option value="all">Any rank</option>
             {RANKS.map((r) => (
@@ -226,7 +226,7 @@ export default function ListingsBrowser() {
           <select
             value={filters.sort}
             onChange={(e) => setFilter({ sort: e.target.value })}
-            className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-sm outline-none focus:border-brand-500"
+            className="w-full rounded-lg border border-slate-200 bg-surface px-2.5 py-2 text-sm outline-none focus:border-brand-500"
           >
             <option value="newest">Newest first</option>
             <option value="price-asc">Price: low → high</option>
@@ -263,7 +263,7 @@ export default function ListingsBrowser() {
         {loading && !listings ? (
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {Array.from({ length: 8 }).map((_, i) => (
-              <div key={i} className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-card">
+              <div key={i} className="overflow-hidden rounded-2xl border border-slate-100 bg-surface shadow-card">
                 <div className="skeleton aspect-[16/10] w-full rounded-none" />
                 <div className="space-y-3 p-4">
                   <div className="skeleton h-4 w-3/4" />

@@ -12,11 +12,16 @@ export async function GET(_req: NextRequest) {
     return jsonOk({ user: null, unreadCount: 0 });
   }
 
-  const { rows } = await query<{ n: number }>(
-    `SELECT COUNT(*)::int AS n FROM messages
-     WHERE customer_id = $1 AND sender_role = 'admin' AND read_at IS NULL`,
-    [user.id]
-  );
+  // Customers: unread admin replies in their own thread.
+  // Admins: unread customer messages across ALL threads (inbox badge).
+  const unreadSql =
+    user.role === 'admin'
+      ? `SELECT COUNT(*)::int AS n FROM messages
+         WHERE sender_role = 'customer' AND read_at IS NULL`
+      : `SELECT COUNT(*)::int AS n FROM messages
+         WHERE customer_id = $1 AND sender_role = 'admin' AND read_at IS NULL`;
+
+  const { rows } = await query<{ n: number }>(unreadSql, user.role === 'admin' ? [] : [user.id]);
 
   return jsonOk({
     user: { id: user.id, username: user.username, email: user.email, role: user.role },

@@ -1,6 +1,6 @@
 export function ListingCardSkeleton() {
   return (
-    <div className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-card">
+    <div className="overflow-hidden rounded-2xl border border-line bg-surface shadow-card">
       <div className="skeleton aspect-[16/10] w-full rounded-none" />
       <div className="space-y-3 p-4">
         <div className="skeleton h-4 w-3/4" />
@@ -29,8 +29,8 @@ export function EmptyState({
   actionLabel?: string;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-200 bg-slate-50/60 px-6 py-16 text-center animate-fade-in">
-      <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-brand-50 text-brand-500">
+    <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-line bg-canvas-2/60 px-6 py-16 text-center animate-fade-in">
+      <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-brand-600/12 text-brand-300">
         {icon ?? (
           <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
             <circle cx="11" cy="11" r="7" />
@@ -38,12 +38,12 @@ export function EmptyState({
           </svg>
         )}
       </div>
-      <h3 className="mt-4 text-base font-bold text-slate-900">{title}</h3>
-      <p className="mt-1.5 max-w-sm text-sm text-slate-500">{description}</p>
+      <h3 className="mt-4 text-base font-bold text-n-900">{title}</h3>
+      <p className="mt-1.5 max-w-sm text-sm text-n-500">{description}</p>
       {actionHref && actionLabel && (
         <a
           href={actionHref}
-          className="mt-5 rounded-xl bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white shadow-md transition-colors hover:bg-brand-700"
+          className="glow-accent mt-5 rounded-xl bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white transition-all hover:-translate-y-0.5"
         >
           {actionLabel}
         </a>
@@ -71,17 +71,13 @@ export function Spinner({ className = '' }: { className?: string }) {
 export function InlineError({ message }: { message: string | null }) {
   if (!message) return null;
   return (
-    <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700 animate-fade-in">
-      {message}
-    </div>
+    <div className="alert-error animate-fade-in">{message}</div>
   );
 }
 
 export function InlineSuccess({ message }: { message: string | null }) {
   if (!message) return null;
   return (
-    <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700 animate-fade-in">
-      {message}
-    </div>
+    <div className="alert-success animate-fade-in">{message}</div>
   );
 }

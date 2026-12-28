@@ -23,7 +23,7 @@ export default function ListingCard({ listing }: { listing: ListingCardData }) {
   return (
     <Link
       href={`/listings/${listing.public_id}`}
-      className="card-lift group flex flex-col overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-card"
+      className="card-lift group flex flex-col overflow-hidden rounded-2xl border border-slate-100 bg-surface shadow-card"
     >
       {/* Screenshot */}
       <div className="relative aspect-[16/10] w-full overflow-hidden bg-gradient-to-br from-slate-100 to-brand-50">
@@ -47,7 +47,7 @@ export default function ListingCard({ listing }: { listing: ListingCardData }) {
         )}
         <span
           className={`absolute left-3 top-3 rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-white shadow-md ${
-            isSell ? 'bg-emerald-500' : 'bg-amber-500'
+            isSell ? 'bg-emerald-500/120' : 'bg-amber-500/120'
           }`}
         >
           {isSell ? 'For Sale' : 'Wanted'}
@@ -71,24 +71,24 @@ export default function ListingCard({ listing }: { listing: ListingCardData }) {
       {/* Body */}
       <div className="flex flex-1 flex-col gap-3 p-4">
         <div className="flex items-start justify-between gap-2">
-          <h3 className="line-clamp-2 text-sm font-bold leading-snug text-slate-900 group-hover:text-brand-700">
+          <h3 className="line-clamp-2 text-sm font-bold leading-snug text-n-900 transition-colors group-hover:text-brand-300">
             {listing.title}
           </h3>
-          <span className="shrink-0 rounded-lg bg-brand-50 px-2.5 py-1 text-sm font-extrabold text-brand-700">
+          <span className="shrink-0 rounded-lg border border-brand-500/25 bg-brand-600/10 px-2.5 py-1 text-sm font-extrabold text-brand-300">
             {formatPKR(listing.price)}
           </span>
         </div>
 
         <div className="flex flex-wrap gap-1.5">
-          <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
+          <span className="rounded-md bg-n-100 px-2 py-0.5 text-[11px] font-semibold text-n-500">
             Level {listing.account_level}
           </span>
-          <span className="rounded-md bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-600">
+          <span className="rounded-md bg-brand-600/12 px-2 py-0.5 text-[11px] font-semibold text-brand-300">
             {listing.rank}
           </span>
         </div>
 
-        <div className="mt-auto flex items-center justify-between border-t border-slate-100 pt-3 text-[11px] text-slate-400">
+        <div className="mt-auto flex items-center justify-between border-t border-line/70 pt-3 text-[11px] text-n-400">
           <span>{timeAgo(listing.created_at)}</span>
           {typeof listing.views === 'number' && (
             <span className="flex items-center gap-1">

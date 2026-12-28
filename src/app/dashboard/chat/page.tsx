@@ -182,7 +182,7 @@ export default function AdminChatPage() {
             className={`h-2.5 w-2.5 rounded-full ${adminOnline ? 'animate-pulse-soft bg-emerald-300' : 'bg-slate-300'}`}
           />
           {adminOnline ? 'You are Online' : 'You are Offline'}
-          <span className="rounded bg-white/20 px-2 py-0.5 text-[10px] uppercase tracking-wide">
+          <span className="rounded bg-surface/20 px-2 py-0.5 text-[10px] uppercase tracking-wide">
             {adminOnline ? 'Set offline' : 'Set online'}
           </span>
         </button>
@@ -190,7 +190,7 @@ export default function AdminChatPage() {
 
       <InlineError message={error} />
 
-      <div className="mt-5 grid overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-card lg:grid-cols-[320px_1fr]">
+      <div className="mt-5 grid overflow-hidden rounded-2xl border border-slate-100 bg-surface shadow-card lg:grid-cols-[320px_1fr]">
         {/* Threads list */}
         <div className="border-b border-slate-100 lg:border-b-0 lg:border-r">
           <div className="p-3">
@@ -224,7 +224,7 @@ export default function AdminChatPage() {
                     {t.username.charAt(0).toUpperCase()}
                     <span
                       className={`absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-white ${
-                        isRecentlyActive(t.lastActiveAt) ? 'bg-emerald-500' : 'bg-slate-300'
+                        isRecentlyActive(t.lastActiveAt) ? 'bg-emerald-500/120' : 'bg-slate-300'
                       }`}
                     />
                   </span>
@@ -241,7 +241,7 @@ export default function AdminChatPage() {
                         {t.lastMessage.body}
                       </span>
                       {t.unreadCount > 0 && (
-                        <span className="shrink-0 rounded-full bg-red-500 px-2 py-0.5 text-[10px] font-bold text-white">
+                        <span className="shrink-0 rounded-full bg-red-500/120 px-2 py-0.5 text-[10px] font-bold text-white">
                           {t.unreadCount}
                         </span>
                       )}
@@ -266,12 +266,12 @@ export default function AdminChatPage() {
                   <div className="flex items-center gap-1.5 text-xs text-slate-400">
                     <span
                       className={`h-1.5 w-1.5 rounded-full ${
-                        customerOnline ? 'bg-emerald-500' : 'bg-slate-300'
+                        customerOnline ? 'bg-emerald-500/120' : 'bg-slate-300'
                       }`}
                     />
                     {customerOnline ? 'Online now' : 'Offline'} · {activeThread.email}
                     {activeThread.isBanned && (
-                      <span className="rounded bg-red-50 px-1.5 py-0.5 text-[10px] font-bold text-red-600">
+                      <span className="rounded bg-red-500/12 px-1.5 py-0.5 text-[10px] font-bold text-red-400">
                         BANNED
                       </span>
                     )}

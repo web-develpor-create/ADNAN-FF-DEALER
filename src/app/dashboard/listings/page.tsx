@@ -23,9 +23,9 @@ interface AdminListing {
 }
 
 const STATUS_STYLES: Record<string, string> = {
-  published: 'bg-emerald-50 text-emerald-700 ring-emerald-200',
+  published: 'bg-emerald-500/12 text-emerald-400 ring-emerald-200',
   sold: 'bg-slate-100 text-slate-600 ring-slate-200',
-  removed: 'bg-red-50 text-red-600 ring-red-200'
+  removed: 'bg-red-500/12 text-red-400 ring-red-200'
 };
 
 export default function ManageListingsPage() {
@@ -157,7 +157,7 @@ export default function ManageListingsPage() {
       <InlineError message={error} />
 
       {/* Table */}
-      <div className="mt-4 overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-card">
+      <div className="mt-4 overflow-hidden rounded-2xl border border-slate-100 bg-surface shadow-card">
         {listings === null ? (
           <div className="flex items-center justify-center py-16">
             <Spinner className="text-brand-600" />
@@ -237,7 +237,7 @@ export default function ManageListingsPage() {
                         <button
                           onClick={() => removeListing(l)}
                           disabled={deleting === l.id}
-                          className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-bold text-red-600 transition-colors hover:bg-red-50 disabled:opacity-50"
+                          className="rounded-lg border border-red-500/30 px-3 py-1.5 text-xs font-bold text-red-400 transition-colors hover:bg-red-500/12 disabled:opacity-50"
                         >
                           {deleting === l.id ? '…' : 'Delete'}
                         </button>
@@ -258,7 +258,7 @@ export default function ManageListingsPage() {
           onClick={() => !saving && setEditing(null)}
         >
           <div
-            className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl"
+            className="w-full max-w-md rounded-2xl bg-surface p-6 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <h3 className="text-lg font-bold text-slate-900">Edit listing</h3>

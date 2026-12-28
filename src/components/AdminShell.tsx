@@ -64,7 +64,7 @@ export default function AdminShell({
     <div className="mx-auto flex max-w-7xl gap-6 px-4 py-8 sm:px-6">
       {/* Sidebar (desktop) */}
       <aside className="hidden w-56 shrink-0 lg:block">
-        <div className="sticky top-24 rounded-2xl border border-slate-100 bg-white p-3 shadow-card">
+        <div className="sticky top-24 rounded-2xl border border-slate-100 bg-surface p-3 shadow-card">
           <div className="flex items-center gap-2.5 px-3 py-2">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-brand-500 to-brand-700 text-sm font-black text-white">
               {adminUsername.charAt(0).toUpperCase()}
@@ -93,7 +93,7 @@ export default function AdminShell({
                 </svg>
                 <span className="flex-1">{item.label}</span>
                 {item.href === '/dashboard/chat' && unread > 0 && (
-                  <span className="rounded-full bg-red-500 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                  <span className="rounded-full bg-red-500/120 px-1.5 py-0.5 text-[10px] font-bold text-white">
                     {unread > 9 ? '9+' : unread}
                   </span>
                 )}
@@ -103,7 +103,7 @@ export default function AdminShell({
 
           <button
             onClick={logout}
-            className="mt-3 flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-500 transition-colors hover:bg-red-50 hover:text-red-600"
+            className="mt-3 flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-500 transition-colors hover:bg-red-500/12 hover:text-red-400"
           >
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round">
               <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" />
@@ -130,7 +130,7 @@ export default function AdminShell({
         </div>
 
         {menuOpen && (
-          <nav className="mb-4 grid grid-cols-2 gap-2 rounded-2xl border border-slate-100 bg-white p-3 shadow-card lg:hidden animate-fade-in">
+          <nav className="mb-4 grid grid-cols-2 gap-2 rounded-2xl border border-slate-100 bg-surface p-3 shadow-card lg:hidden animate-fade-in">
             {NAV.map((item) => (
               <Link
                 key={item.href}
@@ -142,7 +142,7 @@ export default function AdminShell({
               >
                 {item.label}
                 {item.href === '/dashboard/chat' && unread > 0 && (
-                  <span className="rounded-full bg-red-500 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                  <span className="rounded-full bg-red-500/120 px-1.5 py-0.5 text-[10px] font-bold text-white">
                     {unread}
                   </span>
                 )}
@@ -150,7 +150,7 @@ export default function AdminShell({
             ))}
             <button
               onClick={logout}
-              className="col-span-2 rounded-xl px-3 py-2.5 text-sm font-semibold text-red-600 hover:bg-red-50"
+              className="col-span-2 rounded-xl px-3 py-2.5 text-sm font-semibold text-red-400 hover:bg-red-500/12"
             >
               Logout
             </button>

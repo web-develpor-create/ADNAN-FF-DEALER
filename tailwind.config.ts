@@ -1,22 +1,52 @@
 import type { Config } from 'tailwindcss';
 
+/**
+ * Every neutral (`slate-*`) and accent (`brand-*`) utility is driven by CSS
+ * variables set per theme on <html data-theme="..."> — see globals.css.
+ * Switching the attribute retints the entire app with zero class changes.
+ */
+const slate: Record<number, string> = {
+  50: 'rgb(var(--n-50) / <alpha-value>)',
+  100: 'rgb(var(--n-100) / <alpha-value>)',
+  200: 'rgb(var(--n-200) / <alpha-value>)',
+  300: 'rgb(var(--n-300) / <alpha-value>)',
+  400: 'rgb(var(--n-400) / <alpha-value>)',
+  500: 'rgb(var(--n-500) / <alpha-value>)',
+  600: 'rgb(var(--n-600) / <alpha-value>)',
+  700: 'rgb(var(--n-700) / <alpha-value>)',
+  800: 'rgb(var(--n-800) / <alpha-value>)',
+  900: 'rgb(var(--n-900) / <alpha-value>)',
+  950: 'rgb(var(--n-950) / <alpha-value>)'
+};
+
+const brand: Record<number, string> = {
+  50: 'rgb(var(--accent-soft) / <alpha-value>)',
+  100: 'rgb(var(--accent-soft-2) / <alpha-value>)',
+  200: 'rgb(var(--accent-on-soft) / <alpha-value>)',
+  300: 'rgb(var(--accent-bright) / <alpha-value>)',
+  400: 'rgb(var(--accent-strong) / <alpha-value>)',
+  500: 'rgb(var(--accent-strong) / <alpha-value>)',
+  600: 'rgb(var(--accent) / <alpha-value>)',
+  700: 'rgb(var(--accent-strong) / <alpha-value>)',
+  800: 'rgb(var(--accent) / <alpha-value>)',
+  900: 'rgb(var(--accent) / <alpha-value>)',
+  950: 'rgb(var(--accent-soft) / <alpha-value>)'
+};
+
 const config: Config = {
   content: ['./src/**/*.{ts,tsx}'],
   theme: {
     extend: {
       colors: {
-        brand: {
-          50: '#eff6ff',
-          100: '#dbeafe',
-          200: '#bfdbfe',
-          300: '#93c5fd',
-          400: '#60a5fa',
-          500: '#3b82f6',
-          600: '#2563eb',
-          700: '#1d4ed8',
-          800: '#1e40af',
-          900: '#1e3a8a',
-          950: '#172554'
+        slate,
+        brand,
+        canvas: 'rgb(var(--canvas) / <alpha-value>)',
+        'canvas-2': 'rgb(var(--canvas-2) / <alpha-value>)',
+        surface: 'rgb(var(--surface) / <alpha-value>)',
+        'surface-2': 'rgb(var(--surface-2) / <alpha-value>)',
+        line: {
+          DEFAULT: 'rgb(var(--line) / <alpha-value>)',
+          strong: 'rgb(var(--line-strong) / <alpha-value>)'
         }
       },
       fontFamily: {
@@ -30,11 +60,22 @@ const config: Config = {
           'Helvetica Neue',
           'Arial',
           'sans-serif'
+        ],
+        display: [
+          'Sora',
+          'Inter',
+          'ui-sans-serif',
+          'system-ui',
+          '-apple-system',
+          'Segoe UI',
+          'Roboto',
+          'sans-serif'
         ]
       },
       boxShadow: {
-        card: '0 1px 3px 0 rgba(30, 64, 175, 0.08), 0 4px 16px -2px rgba(30, 64, 175, 0.10)',
-        'card-hover': '0 4px 8px -2px rgba(30, 64, 175, 0.14), 0 12px 28px -6px rgba(30, 64, 175, 0.22)'
+        card: '0 1px 3px 0 rgb(var(--shadow-tint) / 0.10), 0 6px 24px -4px rgb(var(--shadow-tint) / 0.16)',
+        'card-hover':
+          '0 4px 8px -2px rgb(var(--shadow-tint) / 0.16), 0 16px 40px -8px rgb(var(--shadow-tint) / 0.34)'
       },
       keyframes: {
         'fade-in-up': {

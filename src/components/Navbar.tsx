@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, useCallback } from 'react';
 import { Logo, SITE_TAGLINE } from './Logo';
+import ThemeSwitcher from './ThemeSwitcher';
 
 interface Me {
   id: number;
@@ -57,8 +58,17 @@ export default function Navbar() {
 
   const isActive = (href: string) => pathname === href || pathname.startsWith(href + '/');
 
+  // Admins are routed to the customer inbox, not the customer chat thread UI —
+  // /chat renders the admin's own (always empty) thread, which hid the inbox.
+  const isAdmin = me?.role === 'admin';
+  const chatHref = isAdmin ? '/dashboard/chat' : '/chat';
+  const chatLabel = isAdmin ? 'Inbox' : 'Live Chat';
+  const links = NAV_LINKS.map((l) =>
+    l.href === '/chat' ? { ...l, href: chatHref, label: chatLabel } : l
+  );
+
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-100 bg-white/90 backdrop-blur">
+    <header className="sticky top-0 z-40 border-b border-line/70 bg-canvas/80 backdrop-blur-xl">
       <nav className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
         {/* Logo */}
         <Logo
@@ -70,7 +80,7 @@ export default function Navbar() {
 
         {/* Desktop links */}
         <div className="hidden items-center gap-1 md:flex">
-          {NAV_LINKS.map((link) => (
+          {links.map((link) => (
             <Link
               key={link.href}
               href={link.href}
@@ -81,8 +91,8 @@ export default function Navbar() {
               }`}
             >
               {link.label}
-              {link.href === '/chat' && unread > 0 && (
-                <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white">
+              {link.href === chatHref && unread > 0 && (
+                <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500/120 px-1 text-[10px] font-bold text-white">
                   {unread > 9 ? '9+' : unread}
                 </span>
               )}
@@ -92,7 +102,7 @@ export default function Navbar() {
             <Link
               href="/dashboard"
               className={`rounded-lg px-3.5 py-2 text-sm font-semibold transition-colors ${
-                isActive('/dashboard')
+                pathname.startsWith('/dashboard') && !pathname.startsWith('/dashboard/chat')
                   ? 'bg-brand-50 text-brand-700'
                   : 'text-slate-600 hover:bg-slate-50 hover:text-brand-700'
               }`}
@@ -104,6 +114,7 @@ export default function Navbar() {
 
         {/* Desktop auth area */}
         <div className="hidden items-center gap-2.5 md:flex">
+          <ThemeSwitcher compact />
           {me ? (
             <>
               <span className="max-w-[140px] truncate text-sm font-semibold text-slate-700">
@@ -111,7 +122,7 @@ export default function Navbar() {
               </span>
               <button
                 onClick={handleLogout}
-                className="rounded-lg border border-slate-200 px-3.5 py-2 text-sm font-semibold text-slate-600 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+                className="rounded-lg border border-slate-200 px-3.5 py-2 text-sm font-semibold text-slate-600 transition-colors hover:border-red-500/30 hover:bg-red-500/12 hover:text-red-400"
               >
                 Logout
               </button>
@@ -134,12 +145,14 @@ export default function Navbar() {
           )}
         </div>
 
-        {/* Mobile hamburger */}
-        <button
-          className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-700 hover:bg-slate-100 md:hidden"
-          onClick={() => setMenuOpen((v) => !v)}
-          aria-label="Toggle menu"
-        >
+        {/* Mobile hamburger + theme */}
+        <div className="flex items-center gap-2 md:hidden">
+          <ThemeSwitcher compact />
+          <button
+            className="flex h-10 w-10 items-center justify-center rounded-lg text-n-700 hover:bg-n-100"
+            onClick={() => setMenuOpen((v) => !v)}
+            aria-label="Toggle menu"
+          >
           {menuOpen ? (
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
               <path d="M18 6 6 18M6 6l12 12" />
@@ -149,14 +162,15 @@ export default function Navbar() {
               <path d="M4 7h16M4 12h16M4 17h16" />
             </svg>
           )}
-        </button>
+          </button>
+        </div>
       </nav>
 
       {/* Mobile menu */}
       {menuOpen && (
-        <div className="border-t border-slate-100 bg-white px-4 py-3 md:hidden animate-fade-in">
+        <div className="border-t border-line/70 bg-canvas/95 px-4 py-3 backdrop-blur-xl md:hidden animate-fade-in">
           <div className="flex flex-col gap-1">
-            {NAV_LINKS.map((link) => (
+            {links.map((link) => (
               <Link
                 key={link.href}
                 href={link.href}
@@ -165,8 +179,8 @@ export default function Navbar() {
                 }`}
               >
                 {link.label}
-                {link.href === '/chat' && unread > 0 && (
-                  <span className="rounded-full bg-red-500 px-2 py-0.5 text-[10px] font-bold text-white">
+                {link.href === chatHref && unread > 0 && (
+                  <span className="rounded-full bg-red-500/120 px-2 py-0.5 text-[10px] font-bold text-white">
                     {unread}
                   </span>
                 )}
@@ -190,7 +204,7 @@ export default function Navbar() {
                   </div>
                   <button
                     onClick={handleLogout}
-                    className="w-full rounded-lg px-3.5 py-2.5 text-left text-sm font-semibold text-red-600 hover:bg-red-50"
+                    className="w-full rounded-lg px-3.5 py-2.5 text-left text-sm font-semibold text-red-400 hover:bg-red-500/12"
                   >
                     Logout
                   </button>
