@@ -19,15 +19,17 @@ export async function GET(_req: NextRequest) {
       `WITH thread_info AS (
          SELECT m.customer_id,
                 COUNT(*) FILTER (WHERE m.sender_role = 'customer' AND m.read_at IS NULL)::int AS unread_count,
+                COUNT(*) FILTER (WHERE m.sender_role = 'customer' AND m.attachment_id IS NOT NULL AND m.read_at IS NULL)::int AS unread_payments,
                 MAX(m.id) AS last_message_id
          FROM messages m
          GROUP BY m.customer_id
        )
-       SELECT ti.customer_id, ti.unread_count,
+       SELECT ti.customer_id, ti.unread_count, ti.unread_payments,
               u.username, u.email, u.is_banned,
               u.last_active_at, u.created_at,
               lm.body AS last_message_body,
               lm.sender_role AS last_sender_role,
+              lm.attachment_id IS NOT NULL AS last_has_attachment,
               lm.created_at AS last_message_at
        FROM thread_info ti
        JOIN users u ON u.id = ti.customer_id
@@ -44,9 +46,11 @@ export async function GET(_req: NextRequest) {
         lastActiveAt: r.last_active_at,
         memberSince: r.created_at,
         unreadCount: r.unread_count,
+        unreadPayments: r.unread_payments,
         lastMessage: {
-          body: r.last_message_body,
+          body: r.last_has_attachment ? (r.last_message_body ? `[Screenshot] ${r.last_message_body}` : '[Screenshot]') : r.last_message_body,
           fromAdmin: r.last_sender_role === 'admin',
+          hasAttachment: r.last_has_attachment,
           at: r.last_message_at
         }
       }))

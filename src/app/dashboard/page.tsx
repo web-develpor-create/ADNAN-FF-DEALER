@@ -17,7 +17,7 @@ interface Stats {
 }
 
 export default async function AdminOverviewPage() {
-  const [totals, chat, payments, reports, trend, adminStatus, latest] = await Promise.all([
+  const [totals, chat, payments, verifications, reports, trend, adminStatus, latest] = await Promise.all([
     query<Stats>(
       `SELECT
          (SELECT COUNT(*)::int FROM users WHERE role = 'user') AS total_users,
@@ -40,6 +40,13 @@ export default async function AdminOverviewPage() {
               COALESCE(SUM(amount) FILTER (WHERE status = 'pending'), 0)::int AS pending_sum,
               COUNT(*)::int AS count
        FROM payments`
+    ),
+    query<{ pending: number; verified: number; rejected: number; total: number }>(
+      `SELECT COUNT(*) FILTER (WHERE status = 'pending')::int AS pending,
+              COUNT(*) FILTER (WHERE status = 'verified')::int AS verified,
+              COUNT(*) FILTER (WHERE status = 'rejected')::int AS rejected,
+              COUNT(*)::int AS total
+       FROM payment_verifications`
     ),
     query<{ open: number }>("SELECT COUNT(*)::int AS open FROM reports WHERE status = 'open'"),
     query<{ day: string; n: number }>(
@@ -67,6 +74,7 @@ export default async function AdminOverviewPage() {
     { label: 'Buy listings', value: s.buy_listings, sub: 'wanted by buyers', href: '/dashboard/listings?type=buy', color: 'from-amber-500 to-amber-600' },
     { label: 'Sell listings', value: s.sell_listings, sub: `${s.sold_listings} sold`, href: '/dashboard/listings?type=sell', color: 'from-emerald-500 to-emerald-600' },
     { label: 'Unread messages', value: c.unread, sub: `${c.customers} chat customers`, href: '/dashboard/chat', color: 'from-violet-500 to-violet-700' },
+    { label: 'Payments to verify', value: verifications.rows[0].pending, sub: `${verifications.rows[0].verified} verified · ${verifications.rows[0].rejected} rejected`, href: '/dashboard/chat', color: 'from-amber-500 to-orange-600' },
     { label: 'Open reports', value: reports.rows[0].open, sub: 'need review', href: '/dashboard/reports', color: 'from-rose-500 to-rose-600' }
   ];
 

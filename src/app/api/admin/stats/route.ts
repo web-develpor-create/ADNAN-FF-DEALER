@@ -49,6 +49,16 @@ export async function GET(_req: NextRequest) {
        FROM payments`
     );
 
+    // Payment-screenshot verification queue (from live chat uploads)
+    const verifications = await query<{ pending: number; verified: number; rejected: number; total: number }>(
+      `SELECT
+         COUNT(*) FILTER (WHERE status = 'pending')::int AS pending,
+         COUNT(*) FILTER (WHERE status = 'verified')::int AS verified,
+         COUNT(*) FILTER (WHERE status = 'rejected')::int AS rejected,
+         COUNT(*)::int AS total
+       FROM payment_verifications`
+    );
+
     const reports = await query<{ open: number }>(
       "SELECT COUNT(*)::int AS open FROM reports WHERE status = 'open'"
     );
@@ -67,6 +77,7 @@ export async function GET(_req: NextRequest) {
       stats: totals.rows[0],
       chat: chat.rows[0],
       payments: payments.rows[0],
+      paymentVerifications: verifications.rows[0],
       openReports: reports.rows[0].open,
       trend: trend.rows,
       adminOnline: status.online

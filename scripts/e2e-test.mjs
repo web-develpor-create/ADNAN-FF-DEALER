@@ -513,6 +513,146 @@ async function main() {
     );
   }
 
+  console.log('\n== 12. Payment screenshots in chat (secure upload + verification) ==');
+  {
+    const shot1 = fs.readFileSync('/tmp/test-shots/shot1.png');
+
+    // unauthenticated upload blocked
+    const unauthForm = new FormData();
+    unauthForm.append('image', new File([shot1], 'proof.png', { type: 'image/png' }));
+    const unauthUpload = await guest.req('/api/chat/messages', { method: 'POST', form: unauthForm });
+    check('payment upload requires login (401)', unauthUpload.status === 401);
+
+    // fake image rejected by magic bytes
+    const fakeForm = new FormData();
+    fakeForm.append('image', new File([Buffer.from('not-an-image-payload'.repeat(200))], 'fake.png', { type: 'image/png' }));
+    const fake = await customer.req('/api/chat/messages', { method: 'POST', form: fakeForm });
+    check('fake screenshot rejected by magic-byte check', fake.status === 400 && /JPG|PNG|WebP/i.test(fake.data.error));
+
+    // corrupted/tiny file rejected
+    const tinyForm = new FormData();
+    tinyForm.append('image', new File([Buffer.alloc(500, 1)], 'tiny.png', { type: 'image/png' }));
+    const tiny = await customer.req('/api/chat/messages', { method: 'POST', form: tinyForm });
+    check('tiny/corrupted screenshot rejected', tiny.status === 400);
+
+    // oversized rejected (413)
+    const bigForm = new FormData();
+    bigForm.append('image', new File([Buffer.alloc(5 * 1024 * 1024 + 1024, 7)], 'big.png', { type: 'image/png' }));
+    const big = await customer.req('/api/chat/messages', { method: 'POST', form: bigForm });
+    check('oversized screenshot rejected (413)', big.status === 413, JSON.stringify(big.data));
+
+    // unknown listing reference rejected
+    const badRefForm = new FormData();
+    badRefForm.append('image', new File([shot1], 'proof.png', { type: 'image/png' }));
+    badRefForm.append('listingRef', 'FF-NOPE99');
+    const badRef = await customer.req('/api/chat/messages', { method: 'POST', form: badRefForm });
+    check('unknown listing reference rejected (400)', badRef.status === 400);
+
+    // admins do not upload payment screenshots
+    const adminForm = new FormData();
+    adminForm.append('image', new File([shot1], 'proof.png', { type: 'image/png' }));
+    const adminUpload = await admin.req('/api/chat/messages', { method: 'POST', form: adminForm });
+    check('admin upload attempts rejected (403)', adminUpload.status === 403);
+
+    // valid upload with caption + real listing reference
+    const payForm = new FormData();
+    payForm.append('image', new File([shot1], 'jazzcash-proof.png', { type: 'image/png' }));
+    payForm.append('body', 'Paid via JazzCash, transaction receipt attached');
+    payForm.append('listingRef', listingPublicId ?? '');
+    const pay = await customer.req('/api/chat/messages', { method: 'POST', form: payForm });
+    check('customer payment screenshot upload succeeds', pay.status === 200 && pay.data.attachmentId > 0, JSON.stringify(pay.data));
+    check('upload does NOT auto-verify (pending state)', pay.data.paymentStatus === 'pending');
+    const attId = pay.data.attachmentId;
+
+    // admin unread payment badge (before the admin reads the thread)
+    const adminMe = await admin.req('/api/auth/me');
+    check('admin badge shows unread payment screenshots', adminMe.data.unreadPayments >= 1, JSON.stringify({ p: adminMe.data.unreadPayments }));
+
+    // admin inbox thread flags the payment
+    const threads = await admin.req('/api/chat/threads');
+    const custThread = threads.data.threads.find((t) => t.username === CUSTOMER.username);
+    check(
+      'admin inbox shows payment screenshot flag',
+      custThread && custThread.unreadPayments >= 1 && /\[Screenshot\]/.test(custThread.lastMessage.body),
+      JSON.stringify(custThread?.lastMessage)
+    );
+
+    // private byte delivery: owner yes, others no
+    const ownFetch = await customer.req(`/api/chat/attachments/${attId}`);
+    check('customer can fetch own screenshot (image bytes)', ownFetch.status === 200 && ownFetch.res.headers.get('content-type') === 'image/png');
+    check('private attachments are never cacheable (no-store)', /no-store/.test(ownFetch.res.headers.get('cache-control') ?? ''));
+
+    const otherFetch = await seller.req(`/api/chat/attachments/${attId}`);
+    check('other customers denied access (403)', otherFetch.status === 403);
+
+    const guestFetch = await guest.req(`/api/chat/attachments/${attId}`);
+    check('unauthenticated image access denied (401)', guestFetch.status === 401);
+
+    // admin opens it; bytes are intact
+    const adminFetch = await admin.req(`/api/chat/attachments/${attId}`);
+    const fetched = Buffer.from(adminFetch.data);
+    check('admin can open the screenshot; bytes intact', adminFetch.status === 200 && fetched.equals(shot1));
+
+    // metadata visible inside the conversation
+    const conv = await admin.req(`/api/chat/messages?customerId=${custThread.customerId}`);
+    const payMsg = conv.data.messages.find((m) => m.attachment_id === attId);
+    check(
+      'admin conversation shows screenshot metadata',
+      payMsg && payMsg.payment_status === 'pending' && payMsg.listing_public_id === listingPublicId && payMsg.attachment_size === shot1.length,
+      JSON.stringify(payMsg)
+    );
+
+    // rejection requires a reason
+    const noReason = await admin.req(`/api/chat/attachments/${attId}/verify`, { method: 'POST', body: { status: 'rejected' } });
+    check('rejection without reason rejected (400)', noReason.status === 400);
+
+    // admin rejects with reason
+    const reject = await admin.req(`/api/chat/attachments/${attId}/verify`, {
+      method: 'POST',
+      body: { status: 'rejected', reason: 'Receipt does not show the transaction amount' }
+    });
+    check('admin rejects payment with reason', reject.status === 200 && reject.data.paymentStatus === 'rejected', JSON.stringify(reject.data));
+
+    // duplicate decision prevented
+    const dupDecide = await admin.req(`/api/chat/attachments/${attId}/verify`, { method: 'POST', body: { status: 'verified' } });
+    check('duplicate verification prevented (409)', dupDecide.status === 409);
+
+    // customer sees rejection status + reason
+    const custConv = await customer.req('/api/chat/messages?after=0');
+    const custPayMsg = custConv.data.messages.find((m) => m.attachment_id === attId);
+    check(
+      'customer sees rejection status and reason',
+      custPayMsg?.payment_status === 'rejected' && /transaction amount/.test(custPayMsg?.payment_reason ?? ''),
+      JSON.stringify(custPayMsg?.payment_status)
+    );
+
+    // verified flow for the second customer
+    const payForm2 = new FormData();
+    payForm2.append('image', new File([shot1], 'easypaisa-proof.png', { type: 'image/png' }));
+    payForm2.append('body', 'Easypaisa receipt for the listed account');
+    const pay2 = await seller.req('/api/chat/messages', { method: 'POST', form: payForm2 });
+    check('second customer upload succeeds', pay2.status === 200 && pay2.data.attachmentId > 0, JSON.stringify(pay2.data));
+    const attId2 = pay2.data.attachmentId;
+
+    const verify = await admin.req(`/api/chat/attachments/${attId2}/verify`, { method: 'POST', body: { status: 'verified' } });
+    check('admin verifies payment', verify.status === 200 && verify.data.paymentStatus === 'verified', JSON.stringify(verify.data));
+
+    const dupVerify2 = await admin.req(`/api/chat/attachments/${attId2}/verify`, {
+      method: 'POST',
+      body: { status: 'rejected', reason: 'x' }
+    });
+    check('verified payment cannot be re-decided (409)', dupVerify2.status === 409);
+
+    const sellerConv = await seller.req('/api/chat/messages?after=0');
+    const sellerPayMsg = sellerConv.data.messages.find((m) => m.attachment_id === attId2);
+    check('customer sees verified status', sellerPayMsg?.payment_status === 'verified', JSON.stringify(sellerPayMsg?.payment_status));
+
+    // audit counters reflect both outcomes
+    const stats = await admin.req('/api/admin/stats');
+    const pv = stats.data.paymentVerifications;
+    check('verification counters track outcomes', pv && pv.total >= 2 && pv.rejected >= 1 && pv.verified >= 1, JSON.stringify(pv));
+  }
+
   console.log('\n=========================================');
   console.log(`RESULT: ${passed} passed, ${failed} failed`);
   if (failures.length > 0) {

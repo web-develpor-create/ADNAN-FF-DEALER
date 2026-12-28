@@ -24,6 +24,7 @@ export default function Navbar() {
   const router = useRouter();
   const [me, setMe] = useState<Me | null>(null);
   const [unread, setUnread] = useState(0);
+  const [unreadPayments, setUnreadPayments] = useState(0);
   const [menuOpen, setMenuOpen] = useState(false);
 
   const loadMe = useCallback(async () => {
@@ -33,6 +34,7 @@ export default function Navbar() {
       if (data.ok) {
         setMe(data.user);
         setUnread(data.unreadCount ?? 0);
+        setUnreadPayments(data.unreadPayments ?? 0);
       }
     } catch {
       /* network hiccup — keep previous state */
@@ -66,6 +68,10 @@ export default function Navbar() {
   const links = NAV_LINKS.map((l) =>
     l.href === '/chat' ? { ...l, href: chatHref, label: chatLabel } : l
   );
+  // Amber payment badge takes priority while screenshots await review;
+  // red badge covers the remaining unread (or all unread for customers).
+  const chatBadgeCount = isAdmin && unreadPayments > 0 ? unreadPayments : unread;
+  const chatBadgeAmber = isAdmin && unreadPayments > 0;
 
   return (
     <header className="sticky top-0 z-40 border-b border-line/70 bg-canvas/80 backdrop-blur-xl">
@@ -91,9 +97,14 @@ export default function Navbar() {
               }`}
             >
               {link.label}
-              {link.href === chatHref && unread > 0 && (
-                <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500/120 px-1 text-[10px] font-bold text-white">
-                  {unread > 9 ? '9+' : unread}
+              {link.href === chatHref && chatBadgeCount > 0 && (
+                <span
+                  className={`absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[10px] font-bold text-white ${
+                    chatBadgeAmber ? 'bg-amber-500' : 'bg-red-500/120'
+                  }`}
+                  title={chatBadgeAmber ? 'Payment screenshots awaiting review' : 'Unread messages'}
+                >
+                  {chatBadgeCount > 9 ? '9+' : chatBadgeCount}
                 </span>
               )}
             </Link>
@@ -179,9 +190,13 @@ export default function Navbar() {
                 }`}
               >
                 {link.label}
-                {link.href === chatHref && unread > 0 && (
-                  <span className="rounded-full bg-red-500/120 px-2 py-0.5 text-[10px] font-bold text-white">
-                    {unread}
+                {link.href === chatHref && chatBadgeCount > 0 && (
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold text-white ${
+                      chatBadgeAmber ? 'bg-amber-500' : 'bg-red-500/120'
+                    }`}
+                  >
+                    {chatBadgeCount}
                   </span>
                 )}
               </Link>

@@ -108,6 +108,58 @@ CREATE TABLE IF NOT EXISTS rate_limits (
   window_start TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- ---------- CHAT PAYMENT ATTACHMENTS (secure private storage) ----------
+-- Payment screenshots live INSIDE PostgreSQL (BYTEA, like listing images)
+-- but are served only through /api/chat/attachments/[id], which requires a
+-- session and enforces owner-or-admin access. There are no public URLs:
+-- `stored_name` is a server-generated random filename never exposed in HTML.
+CREATE TABLE IF NOT EXISTS chat_attachments (
+  id            SERIAL PRIMARY KEY,
+  customer_id   INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  message_id    INTEGER REFERENCES messages(id) ON DELETE SET NULL,
+  listing_id    INTEGER REFERENCES listings(id) ON DELETE SET NULL,
+  mime_type     TEXT NOT NULL,
+  byte_size     INTEGER NOT NULL,
+  original_name TEXT,                    -- display only; never trusted, never used for paths
+  stored_name   TEXT NOT NULL,           -- server-generated random filename (path-traversal safe)
+  sha256        TEXT NOT NULL,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Bytes live in a side table so listing/poll queries never drag BLOBs.
+CREATE TABLE IF NOT EXISTS chat_attachment_data (
+  attachment_id INTEGER PRIMARY KEY REFERENCES chat_attachments(id) ON DELETE CASCADE,
+  data          BYTEA NOT NULL
+);
+
+-- Payment verification state: exactly one row per attachment (UNIQUE).
+-- Created 'pending' at upload; transitions to verified/rejected exactly once
+-- (enforced in the API); the customer is always shown the current state.
+CREATE TABLE IF NOT EXISTS payment_verifications (
+  id            SERIAL PRIMARY KEY,
+  attachment_id INTEGER NOT NULL UNIQUE REFERENCES chat_attachments(id) ON DELETE CASCADE,
+  status        TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'verified', 'rejected')),
+  decided_by    INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  reason        TEXT,
+  decided_at    TIMESTAMPTZ,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Append-only audit trail: every upload and every decision event.
+CREATE TABLE IF NOT EXISTS payment_audit_log (
+  id            SERIAL PRIMARY KEY,
+  attachment_id INTEGER NOT NULL REFERENCES chat_attachments(id) ON DELETE CASCADE,
+  action        TEXT NOT NULL,           -- 'uploaded' | 'verified' | 'rejected'
+  from_status   TEXT,
+  to_status     TEXT,
+  actor_id      INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  detail        TEXT,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Messages may carry an attachment (image-only messages keep body = '').
+ALTER TABLE messages ADD COLUMN IF NOT EXISTS attachment_id INTEGER REFERENCES chat_attachments(id);
+
 -- ---------- INDEXES ----------
 CREATE INDEX IF NOT EXISTS idx_listings_status_type_created ON listings (status, listing_type, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_listings_price ON listings (price);
@@ -121,3 +173,8 @@ CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions (user_id);
 CREATE INDEX IF NOT EXISTS idx_sessions_expires ON sessions (expires_at);
 CREATE INDEX IF NOT EXISTS idx_reports_status ON reports (status, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_payments_created ON payments (created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_chat_attachments_customer ON chat_attachments (customer_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_chat_attachments_message ON chat_attachments (message_id) WHERE message_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_messages_attachment ON messages (attachment_id) WHERE attachment_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_payverif_status ON payment_verifications (status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_payaudit_attachment ON payment_audit_log (attachment_id, created_at);

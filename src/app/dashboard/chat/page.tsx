@@ -11,7 +11,8 @@ interface Thread {
   isBanned: boolean;
   lastActiveAt: string | null;
   unreadCount: number;
-  lastMessage: { body: string; fromAdmin: boolean; at: string };
+  unreadPayments: number;
+  lastMessage: { body: string; fromAdmin: boolean; hasAttachment?: boolean; at: string };
 }
 
 interface Msg {
@@ -22,6 +23,29 @@ interface Msg {
   created_at: string;
   read_at: string | null;
   sender_username?: string;
+  attachment_id: number | null;
+  attachment_mime: string | null;
+  attachment_size: number | null;
+  attachment_name: string | null;
+  attachment_at: string | null;
+  payment_status: 'pending' | 'verified' | 'rejected' | null;
+  payment_reason: string | null;
+  payment_decided_at: string | null;
+  listing_public_id: string | null;
+  listing_title: string | null;
+  listing_price: number | null;
+}
+
+function paymentBadgeClass(status: string): string {
+  if (status === 'verified') return 'bg-emerald-500/15 text-emerald-500 border-emerald-500/30';
+  if (status === 'rejected') return 'bg-red-500/15 text-red-500 border-red-500/30';
+  return 'bg-amber-500/15 text-amber-500 border-amber-500/30';
+}
+
+function paymentLabel(status: string): string {
+  if (status === 'verified') return 'Verified';
+  if (status === 'rejected') return 'Rejected';
+  return 'Pending review';
 }
 
 export default function AdminChatPage() {
@@ -36,6 +60,12 @@ export default function AdminChatPage() {
   const [error, setError] = useState<string | null>(null);
   const lastIdRef = useRef(0);
   const bottomRef = useRef<HTMLDivElement>(null);
+
+  /* ---- verification state: attachment id -> reason input open / value / submitting ---- */
+  const [rejectFor, setRejectFor] = useState<number | null>(null);
+  const [rejectReason, setRejectReason] = useState('');
+  const [verifyingId, setVerifyingId] = useState<number | null>(null);
+  const [lightbox, setLightbox] = useState<number | null>(null);
 
   const scrollToBottom = useCallback((smooth = true) => {
     bottomRef.current?.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'end' });
@@ -86,7 +116,17 @@ export default function AdminChatPage() {
           } else if (incoming.length > 0) {
             setMessages((prev) => {
               const maxId = prev.length > 0 ? prev[prev.length - 1].id : 0;
-              return [...prev, ...incoming.filter((m) => m.id > maxId)];
+              const fresh = incoming.filter((m) => m.id > maxId);
+              // Refresh verification status of already-visible attachments
+              const decided = incoming.filter((m) => m.attachment_id !== null);
+              const merged = prev.map((m) => {
+                if (m.attachment_id === null) return m;
+                const upd = decided.find((d) => d.attachment_id === m.attachment_id);
+                return upd
+                  ? { ...m, payment_status: upd.payment_status, payment_reason: upd.payment_reason, payment_decided_at: upd.payment_decided_at }
+                  : m;
+              });
+              return [...merged, ...fresh];
             });
             lastIdRef.current = Math.max(lastIdRef.current, ...incoming.map((m) => m.id));
             requestAnimationFrame(() => scrollToBottom());
@@ -103,6 +143,8 @@ export default function AdminChatPage() {
   useEffect(() => {
     if (activeId === null) return;
     setMessages([]);
+    setRejectFor(null);
+    setRejectReason('');
     lastIdRef.current = 0;
     loadMessages(activeId, true);
     const t = setInterval(() => loadMessages(activeId), 4000);
@@ -152,6 +194,33 @@ export default function AdminChatPage() {
     }
   }
 
+  /* ---- verify / reject a payment screenshot ---- */
+  async function decidePayment(attachmentId: number, status: 'verified' | 'rejected', reason?: string) {
+    if (verifyingId !== null) return;
+    setVerifyingId(attachmentId);
+    setError(null);
+    try {
+      const res = await fetch(`/api/chat/attachments/${attachmentId}/verify`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status, reason })
+      });
+      const data = await res.json();
+      if (data.ok) {
+        setRejectFor(null);
+        setRejectReason('');
+        if (activeId !== null) await loadMessages(activeId);
+        await loadThreads();
+      } else {
+        setError(data.error ?? 'Could not record the decision');
+      }
+    } catch {
+      setError('Network error while recording the decision');
+    } finally {
+      setVerifyingId(null);
+    }
+  }
+
   const activeThread = threads?.find((t) => t.customerId === activeId) ?? null;
   const filteredThreads =
     threads?.filter(
@@ -160,6 +229,8 @@ export default function AdminChatPage() {
         t.username.toLowerCase().includes(threadFilter.toLowerCase()) ||
         t.email.toLowerCase().includes(threadFilter.toLowerCase())
     ) ?? null;
+
+  const pendingInInbox = threads?.reduce((sum, t) => sum + (t.unreadPayments ?? 0), 0) ?? 0;
 
   return (
     <div className="animate-fade-in">
@@ -170,22 +241,37 @@ export default function AdminChatPage() {
             Customer conversations in real time. Toggle your availability below.
           </p>
         </div>
-        <button
-          onClick={toggleOnline}
-          className={`flex items-center gap-2.5 rounded-xl px-5 py-3 text-sm font-bold shadow-md transition-all ${
-            adminOnline
-              ? 'bg-emerald-600 text-white hover:bg-emerald-700'
-              : 'bg-slate-600 text-white hover:bg-slate-700'
-          }`}
-        >
-          <span
-            className={`h-2.5 w-2.5 rounded-full ${adminOnline ? 'animate-pulse-soft bg-emerald-300' : 'bg-slate-300'}`}
-          />
-          {adminOnline ? 'You are Online' : 'You are Offline'}
-          <span className="rounded bg-surface/20 px-2 py-0.5 text-[10px] uppercase tracking-wide">
-            {adminOnline ? 'Set offline' : 'Set online'}
-          </span>
-        </button>
+        <div className="flex items-center gap-3">
+          {pendingInInbox > 0 && (
+            <span
+              className="inline-flex items-center gap-1.5 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3.5 py-2 text-xs font-bold text-amber-500"
+              title="Unread payment screenshots awaiting review"
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                <rect x="3" y="3" width="18" height="18" rx="2" />
+                <circle cx="8.5" cy="8.5" r="1.5" />
+                <path d="m21 15-5-5L5 21" />
+              </svg>
+              {pendingInInbox} payment{pendingInInbox > 1 ? 's' : ''} to review
+            </span>
+          )}
+          <button
+            onClick={toggleOnline}
+            className={`flex items-center gap-2.5 rounded-xl px-5 py-3 text-sm font-bold shadow-md transition-all ${
+              adminOnline
+                ? 'bg-emerald-600 text-white hover:bg-emerald-700'
+                : 'bg-slate-600 text-white hover:bg-slate-700'
+            }`}
+          >
+            <span
+              className={`h-2.5 w-2.5 rounded-full ${adminOnline ? 'animate-pulse-soft bg-emerald-300' : 'bg-slate-300'}`}
+            />
+            {adminOnline ? 'You are Online' : 'You are Offline'}
+            <span className="rounded bg-surface/20 px-2 py-0.5 text-[10px] uppercase tracking-wide">
+              {adminOnline ? 'Set offline' : 'Set online'}
+            </span>
+          </button>
+        </div>
       </div>
 
       <InlineError message={error} />
@@ -240,10 +326,16 @@ export default function AdminChatPage() {
                         {t.lastMessage.fromAdmin ? 'You: ' : ''}
                         {t.lastMessage.body}
                       </span>
-                      {t.unreadCount > 0 && (
-                        <span className="shrink-0 rounded-full bg-red-500/120 px-2 py-0.5 text-[10px] font-bold text-white">
-                          {t.unreadCount}
+                      {t.unreadPayments > 0 ? (
+                        <span className="shrink-0 rounded-full bg-amber-500/120 px-2 py-0.5 text-[10px] font-bold text-white">
+                          {t.unreadPayments}
                         </span>
+                      ) : (
+                        t.unreadCount > 0 && (
+                          <span className="shrink-0 rounded-full bg-red-500/120 px-2 py-0.5 text-[10px] font-bold text-white">
+                            {t.unreadCount}
+                          </span>
+                        )
                       )}
                     </span>
                   </span>
@@ -289,9 +381,135 @@ export default function AdminChatPage() {
                     );
                   }
                   const mine = m.sender_role === 'admin';
+                  const hasImage = m.attachment_id !== null;
                   return (
                     <div key={m.id} className={mine ? 'bubble-mine' : 'bubble-them'}>
-                      {m.body}
+                      {hasImage && (
+                        <button
+                          type="button"
+                          onClick={() => setLightbox(m.attachment_id)}
+                          className="group mb-2 block overflow-hidden rounded-xl border border-white/15 bg-black/5"
+                          aria-label="Open payment screenshot"
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={`/api/chat/attachments/${m.attachment_id}`}
+                            alt={`Payment screenshot from ${activeThread.username}`}
+                            className="max-h-56 w-auto max-w-full object-contain transition-transform group-hover:scale-[1.02]"
+                            loading="lazy"
+                          />
+                        </button>
+                      )}
+                      {m.body && <div className="whitespace-pre-wrap break-words">{m.body}</div>}
+
+                      {hasImage && (
+                        <div className="mt-2 space-y-1.5 rounded-xl bg-black/10 p-2.5 text-[11px]">
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-semibold text-slate-600">
+                            <span title={formatDateTime(m.attachment_at ?? m.created_at)}>
+                              Uploaded {timeAgo(m.attachment_at ?? m.created_at)}
+                            </span>
+                            {m.attachment_size !== null && (
+                              <span>{(m.attachment_size / 1024).toFixed(0)} KB</span>
+                            )}
+                            {m.listing_public_id && (
+                              <span>
+                                Listing {m.listing_public_id}
+                                {m.listing_price !== null && ` · PKR ${m.listing_price.toLocaleString()}`}
+                              </span>
+                            )}
+                          </div>
+                          {m.payment_status && (
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span
+                                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 font-bold ${paymentBadgeClass(m.payment_status)}`}
+                              >
+                                <span className="h-1.5 w-1.5 rounded-full bg-current" />
+                                {paymentLabel(m.payment_status)}
+                              </span>
+                              {m.payment_decided_at && (
+                                <span className="text-slate-400" title={formatDateTime(m.payment_decided_at)}>
+                                  {timeAgo(m.payment_decided_at)}
+                                </span>
+                              )}
+                            </div>
+                          )}
+                          {m.payment_status === 'rejected' && m.payment_reason && (
+                            <div className="rounded-lg bg-red-500/10 px-2.5 py-1.5 text-red-500">
+                              <span className="font-semibold">Reason:</span> {m.payment_reason}
+                            </div>
+                          )}
+
+                          {/* Admin decision controls — only while pending */}
+                          {m.payment_status === 'pending' && (
+                            <div className="border-t border-white/10 pt-2">
+                              {rejectFor === m.attachment_id ? (
+                                <div className="space-y-2">
+                                  <input
+                                    type="text"
+                                    value={rejectReason}
+                                    onChange={(e) => setRejectReason(e.target.value)}
+                                    maxLength={500}
+                                    autoFocus
+                                    placeholder="Rejection reason (required) e.g. screenshot does not show the amount"
+                                    className="w-full rounded-lg border border-slate-200 bg-surface px-3 py-2 text-xs outline-none focus:border-red-400 focus:ring-2 focus:ring-red-100"
+                                  />
+                                  <div className="flex gap-2">
+                                    <button
+                                      type="button"
+                                      onClick={() => decidePayment(m.attachment_id!, 'rejected', rejectReason.trim())}
+                                      disabled={verifyingId !== null || rejectReason.trim().length === 0}
+                                      className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-bold text-white transition-colors hover:bg-red-700 disabled:opacity-50"
+                                    >
+                                      {verifyingId === m.attachment_id ? <Spinner /> : 'Confirm rejection'}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setRejectFor(null);
+                                        setRejectReason('');
+                                      }}
+                                      className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-600 hover:bg-slate-50"
+                                    >
+                                      Back
+                                    </button>
+                                  </div>
+                                </div>
+                              ) : (
+                                <div className="flex gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => decidePayment(m.attachment_id!, 'verified')}
+                                    disabled={verifyingId !== null}
+                                    className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white transition-colors hover:bg-emerald-700 disabled:opacity-50"
+                                  >
+                                    {verifyingId === m.attachment_id ? <Spinner /> : (
+                                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                                        <path d="M20 6 9 17l-5-5" />
+                                      </svg>
+                                    )}
+                                    Verify payment
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setRejectFor(m.attachment_id);
+                                      setRejectReason('');
+                                    }}
+                                    disabled={verifyingId !== null}
+                                    className="inline-flex items-center gap-1.5 rounded-lg border border-red-500/40 px-3 py-1.5 text-xs font-bold text-red-500 transition-colors hover:bg-red-500/10 disabled:opacity-50"
+                                  >
+                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+                                      <path d="M18 6 6 18M6 6l12 12" />
+                                    </svg>
+                                    Reject
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      )}
+
                       <span
                         className={`mt-1 block text-right text-[10px] ${
                           mine ? 'text-brand-200' : 'text-slate-400'
@@ -346,6 +564,33 @@ export default function AdminChatPage() {
           )}
         </div>
       </div>
+
+      {/* ---- Lightbox ---- */}
+      {lightbox !== null && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Payment screenshot full view"
+          onClick={() => setLightbox(null)}
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={`/api/chat/attachments/${lightbox}`}
+            alt="Payment transaction screenshot full view"
+            className="max-h-[90vh] max-w-full rounded-xl object-contain shadow-2xl"
+          />
+          <button
+            onClick={() => setLightbox(null)}
+            className="absolute right-4 top-4 rounded-full bg-white/10 p-2.5 text-white transition-colors hover:bg-white/20"
+            aria-label="Close full view"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+              <path d="M18 6 6 18M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+      )}
     </div>
   );
 }
