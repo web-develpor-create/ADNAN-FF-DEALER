@@ -3,10 +3,16 @@ import { Logo } from './Logo';
 
 export default function Footer({
   siteName,
-  contactEmail
+  contactEmail,
+  jazzcashNumber,
+  easypaisaNumber,
+  accountHolderName
 }: {
   siteName: string;
   contactEmail: string;
+  jazzcashNumber?: string;
+  easypaisaNumber?: string;
+  accountHolderName?: string;
 }) {
   return (
     <footer className="border-t border-line/70 bg-canvas-2/70">
@@ -63,6 +69,30 @@ export default function Footer({
                   {contactEmail}
                 </a>
               </li>
+              {(jazzcashNumber || easypaisaNumber) && (
+                <li className="rounded-xl border border-emerald-500/30 bg-emerald-500/8 p-3 text-xs leading-relaxed">
+                  <strong className="font-bold text-emerald-500">Payments:</strong>{' '}
+                  {jazzcashNumber && (
+                    <span className="whitespace-nowrap">
+                      JazzCash <span className="font-mono font-bold text-slate-700">{jazzcashNumber}</span>
+                    </span>
+                  )}
+                  {jazzcashNumber && easypaisaNumber && ' · '}
+                  {easypaisaNumber && (
+                    <span className="whitespace-nowrap">
+                      EasyPaisa <span className="font-mono font-bold text-slate-700">{easypaisaNumber}</span>
+                    </span>
+                  )}
+                  {accountHolderName && (
+                    <span className="block mt-1 text-slate-500">
+                      Account holder: <span className="font-bold text-slate-700">{accountHolderName}</span>
+                    </span>
+                  )}
+                  <span className="block mt-1 text-slate-400">
+                    Always confirm payment details in private chat before sending money.
+                  </span>
+                </li>
+              )}
               <li className="badge-warn rounded-xl p-3 text-xs leading-relaxed">
                 <strong className="font-bold">Safety first:</strong> We never ask
                 for your Gmail or Free Fire password in listing forms. Account

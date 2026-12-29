@@ -3,9 +3,10 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { query } from '@/lib/db';
 import { getSessionUser } from '@/lib/auth';
-import { getSettings } from '@/lib/settings';
+import { getSettings, hasPaymentDetails } from '@/lib/settings';
 import Gallery from '@/components/Gallery';
 import ReportButton from '@/components/ReportButton';
+import BuyButton from '@/components/BuyButton';
 import { formatPKR, formatDate } from '@/lib/format';
 
 export const dynamic = 'force-dynamic';
@@ -22,6 +23,7 @@ interface DetailListing {
   status: string;
   views: number;
   created_at: Date;
+  user_id: number;
   seller_username: string;
   seller_created: Date;
 }
@@ -80,6 +82,13 @@ export default async function ListingDetailPage({
 
   const [user, settings] = await Promise.all([getSessionUser(), getSettings()]);
   const isSell = listing.listing_type === 'sell';
+  const isOwner = user?.id === listing.user_id;
+  // Buy initiation is available on published, for-sale listings that are
+  // not the viewer's own; guests are routed to sign-in by the button.
+  const canBuy = Boolean(
+    isSell && listing.status === 'published' && !isOwner
+  );
+  const showPayments = hasPaymentDetails(settings);
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
@@ -189,6 +198,7 @@ export default async function ListingDetailPage({
 
             {/* CTAs */}
             <div className="mt-6 space-y-2.5">
+              {canBuy && <BuyButton listingPublicId={listing.public_id} isSignedIn={Boolean(user)} />}
               <Link
                 href="/chat"
                 className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 py-3.5 text-sm font-bold text-white shadow-lg transition-all hover:bg-brand-700 hover:shadow-xl"
@@ -219,6 +229,45 @@ export default async function ListingDetailPage({
                 </p>
               )}
             </div>
+
+            {/* Payment methods — admin-managed, stored in the database */}
+            {showPayments && (
+              <div className="mt-6 rounded-xl border border-emerald-500/30 bg-emerald-500/8 p-4">
+                <div className="flex items-center gap-2">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-500/20 text-emerald-400">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <rect x="2" y="5" width="20" height="14" rx="2" />
+                      <path d="M2 10h20" />
+                    </svg>
+                  </span>
+                  <h3 className="text-sm font-bold text-slate-900">Payment methods</h3>
+                </div>
+                <div className="mt-3 space-y-1.5 text-sm">
+                  {settings.jazzcash_number && (
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-xs font-semibold text-slate-500">JazzCash</span>
+                      <span className="font-mono text-sm font-bold text-slate-800">{settings.jazzcash_number}</span>
+                    </div>
+                  )}
+                  {settings.easypaisa_number && (
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-xs font-semibold text-slate-500">EasyPaisa</span>
+                      <span className="font-mono text-sm font-bold text-slate-800">{settings.easypaisa_number}</span>
+                    </div>
+                  )}
+                  {settings.account_holder_name && (
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-xs font-semibold text-slate-500">Account holder</span>
+                      <span className="text-sm font-bold text-slate-800">{settings.account_holder_name}</span>
+                    </div>
+                  )}
+                </div>
+                <p className="mt-2.5 text-[11px] leading-relaxed text-slate-500">
+                  Pay only through these official details, then send your transaction
+                  screenshot in private chat. Payments are verified manually by our admin.
+                </p>
+              </div>
+            )}
           </div>
 
           <div className="mt-4 text-center">

@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation';
 import { getSessionUser } from '@/lib/auth';
+import { getSettings, hasPaymentDetails } from '@/lib/settings';
 import CustomerChat from '@/components/CustomerChat';
 
 export const metadata = {
@@ -51,5 +52,20 @@ export default async function ChatPage() {
     redirect('/dashboard/chat');
   }
 
-  return <CustomerChat username={user.username} />;
+  // Payment details come from admin-managed site settings (database-backed).
+  let paymentInfo = null;
+  try {
+    const settings = await getSettings();
+    if (hasPaymentDetails(settings)) {
+      paymentInfo = {
+        jazzcash: settings.jazzcash_number,
+        easypaisa: settings.easypaisa_number,
+        holder: settings.account_holder_name
+      };
+    }
+  } catch {
+    // settings unavailable — the chat still works without the strip
+  }
+
+  return <CustomerChat username={user.username} paymentInfo={paymentInfo} />;
 }

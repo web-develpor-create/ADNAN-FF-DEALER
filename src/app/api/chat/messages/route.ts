@@ -55,6 +55,7 @@ export async function GET(req: NextRequest) {
 
     const { rows } = await query(
       `SELECT m.id, m.sender_role, m.sender_id, m.body, m.is_auto_reply,
+              m.kind,
               m.read_at, m.created_at, u.username AS sender_username,
               ca.id AS attachment_id, ca.mime_type AS attachment_mime,
               ca.byte_size AS attachment_size, ca.original_name AS attachment_name,

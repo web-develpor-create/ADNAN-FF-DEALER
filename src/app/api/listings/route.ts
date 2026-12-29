@@ -4,6 +4,7 @@ import { getSessionUser } from '@/lib/auth';
 import { listingCreateSchema, firstZodError } from '@/lib/validation';
 import { rateLimit, clientIp } from '@/lib/ratelimit';
 import { validateUploadedImage, MAX_IMAGES_PER_LISTING, generatePublicListingId } from '@/lib/images';
+import { buildSellNotificationBody, insertChatNotification } from '@/lib/chat';
 import { jsonOk, jsonError } from '@/lib/api';
 
 export const runtime = 'nodejs';
@@ -160,7 +161,10 @@ export async function POST(req: NextRequest) {
 
     const data = parsed.data;
 
-    // Insert listing + images atomically; publish immediately
+    // Insert listing + images atomically; publish immediately.
+    // For SELL listings, an automated notification is appended to the
+    // listing owner's existing admin chat IN THE SAME TRANSACTION —
+    // publication and notification either both happen or neither does.
     const listing = await withTransaction(async (client) => {
       let publicId = generatePublicListingId();
       for (let attempt = 0; attempt < 5; attempt++) {
@@ -180,6 +184,28 @@ export async function POST(req: NextRequest) {
                VALUES ($1, $2, $3, $4, $5)`,
               [created.id, buffers[i].mime, buffers[i].buffer.length, buffers[i].buffer, i]
             );
+          }
+
+          // Automated SELL notification → admin, in the owner's chat thread.
+          // Only for customer-published SELL listings; the unique partial
+          // index guarantees exactly one notification per listing.
+          if (data.listing_type === 'sell' && user.role !== 'admin') {
+            const admin = await client.query<{ id: number }>(
+              "SELECT id FROM users WHERE role = 'admin' ORDER BY id ASC LIMIT 1"
+            );
+            const adminSenderId = admin.rows[0]?.id;
+            if (adminSenderId) {
+              await insertChatNotification(client, {
+                customerId: user.id,
+                adminSenderId,
+                kind: 'sell_request',
+                listingId: created.id,
+                body: buildSellNotificationBody(
+                  { id: user.id, username: user.username },
+                  { public_id: created.public_id }
+                )
+              });
+            }
           }
 
           return created;

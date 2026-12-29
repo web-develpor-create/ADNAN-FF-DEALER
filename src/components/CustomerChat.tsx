@@ -24,6 +24,7 @@ interface ChatMessage {
   sender_username: string;
   body: string;
   is_auto_reply: boolean;
+  kind: 'sell_request' | 'buy_request' | null;
   created_at: string;
   read_at: string | null;
   attachment_id: number | null;
@@ -37,6 +38,12 @@ interface ChatMessage {
   listing_public_id: string | null;
   listing_title: string | null;
   listing_price: number | null;
+}
+
+export interface ChatPaymentInfo {
+  jazzcash: string;
+  easypaisa: string;
+  holder: string;
 }
 
 const ACCEPTED = ['image/jpeg', 'image/png', 'image/webp'];
@@ -54,7 +61,55 @@ function statusLabel(status: string): string {
   return 'Payment Pending Review';
 }
 
-export default function CustomerChat({ username }: { username: string }) {
+function notificationBadge(kind: string): { label: string; className: string } {
+  if (kind === 'buy_request') {
+    return { label: 'BUY REQUEST', className: 'bg-sky-500/15 text-sky-500 border-sky-500/30' };
+  }
+  return { label: 'SELL REQUEST', className: 'bg-violet-500/15 text-violet-500 border-violet-500/30' };
+}
+
+/** Admin-managed payment details (from site settings — never hardcoded). */
+function PaymentMethodsStrip({ info }: { info: ChatPaymentInfo }) {
+  return (
+    <div className="border-b border-emerald-500/20 bg-emerald-500/8 px-5 py-3">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs">
+        <span className="flex items-center gap-1.5 font-bold text-emerald-500">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <rect x="2" y="5" width="20" height="14" rx="2" />
+            <path d="M2 10h20" />
+          </svg>
+          Pay via
+        </span>
+        {info.jazzcash && (
+          <span className="text-slate-500">
+            JazzCash: <span className="font-mono font-bold text-slate-800">{info.jazzcash}</span>
+          </span>
+        )}
+        {info.easypaisa && (
+          <span className="text-slate-500">
+            EasyPaisa: <span className="font-mono font-bold text-slate-800">{info.easypaisa}</span>
+          </span>
+        )}
+        {info.holder && (
+          <span className="text-slate-500">
+            Holder: <span className="font-bold text-slate-800">{info.holder}</span>
+          </span>
+        )}
+        <span className="ml-auto hidden text-[11px] text-slate-400 sm:block">
+          Send your payment screenshot here after paying
+        </span>
+      </div>
+    </div>
+  );
+}
+
+export default function CustomerChat({
+  username,
+  paymentInfo
+}: {
+  username: string;
+  paymentInfo: ChatPaymentInfo | null;
+}) {
   const [messages, setMessages] = useState<ChatMessage[] | null>(null);
   const [adminOnline, setAdminOnline] = useState(false);
   const [input, setInput] = useState('');
@@ -246,6 +301,9 @@ export default function CustomerChat({ username }: { username: string }) {
           </span>
         </div>
 
+        {/* Payment methods — admin-managed site settings, shown to signed-in customers */}
+        {paymentInfo && <PaymentMethodsStrip info={paymentInfo} />}
+
         {/* Messages */}
         <div className="h-[440px] space-y-3 overflow-y-auto bg-slate-50/60 px-4 py-4 sm:h-[520px]">
           {messages === null ? (
@@ -266,6 +324,26 @@ export default function CustomerChat({ username }: { username: string }) {
             </div>
           ) : (
             messages.map((m) => {
+              if (m.kind) {
+                const badge = notificationBadge(m.kind);
+                return (
+                  <div key={m.id} className="bubble-system" title={formatDateTime(m.created_at)}>
+                    <span
+                      className={`mb-2 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-black uppercase tracking-wider ${badge.className}`}
+                    >
+                      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M22 2 11 13" />
+                        <path d="m22 2-7 20-4-9-9-4Z" />
+                      </svg>
+                      {badge.label}
+                    </span>
+                    <div className="whitespace-pre-wrap break-words text-left">{m.body}</div>
+                    <span className="mt-1 block text-[10px] font-semibold text-slate-400">
+                      {timeAgo(m.created_at)}
+                    </span>
+                  </div>
+                );
+              }
               if (m.is_auto_reply) {
                 return (
                   <div key={m.id} className="bubble-system" title={formatDateTime(m.created_at)}>

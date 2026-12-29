@@ -9,6 +9,9 @@ interface Settings {
   contact_email: string;
   admin_online: string;
   offline_autoreply: string;
+  jazzcash_number: string;
+  easypaisa_number: string;
+  account_holder_name: string;
 }
 
 export default function SettingsPage() {
@@ -46,7 +49,10 @@ export default function SettingsPage() {
           site_name: settings.site_name,
           whatsapp_number: settings.whatsapp_number,
           contact_email: settings.contact_email,
-          offline_autoreply: settings.offline_autoreply
+          offline_autoreply: settings.offline_autoreply,
+          jazzcash_number: settings.jazzcash_number,
+          easypaisa_number: settings.easypaisa_number,
+          account_holder_name: settings.account_holder_name
         })
       });
       const data = await res.json();
@@ -172,6 +178,67 @@ export default function SettingsPage() {
                 onChange={(e) => setSettings({ ...settings, contact_email: e.target.value })}
                 className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
               />
+            </label>
+          </div>
+        </div>
+
+        {/* Payment accounts */}
+        <div className="rounded-2xl border border-slate-100 bg-surface p-5 shadow-card sm:p-6">
+          <h2 className="text-sm font-bold uppercase tracking-wider text-slate-400">
+            Payment accounts
+          </h2>
+          <p className="mt-1 text-xs text-slate-400">
+            These details are stored in the database and appear automatically to all
+            users on listing pages, the live chat and the footer. Never hardcode them
+            anywhere else.
+          </p>
+          <div className="mt-4 space-y-4">
+            <label className="block">
+              <span className="mb-1.5 block text-sm font-semibold text-slate-700">
+                JazzCash account number
+              </span>
+              <input
+                value={settings.jazzcash_number}
+                onChange={(e) => setSettings({ ...settings, jazzcash_number: e.target.value })}
+                placeholder="03XXXXXXXXX or 923XXXXXXXXX"
+                inputMode="numeric"
+                className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
+              />
+              <span className="mt-1 block text-xs text-slate-400">
+                Digits only (10–15). Leave empty to hide JazzCash everywhere.
+              </span>
+            </label>
+
+            <label className="block">
+              <span className="mb-1.5 block text-sm font-semibold text-slate-700">
+                EasyPaisa account number
+              </span>
+              <input
+                value={settings.easypaisa_number}
+                onChange={(e) => setSettings({ ...settings, easypaisa_number: e.target.value })}
+                placeholder="03XXXXXXXXX or 923XXXXXXXXX"
+                inputMode="numeric"
+                className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
+              />
+              <span className="mt-1 block text-xs text-slate-400">
+                Digits only (10–15). Leave empty to hide EasyPaisa everywhere.
+              </span>
+            </label>
+
+            <label className="block">
+              <span className="mb-1.5 block text-sm font-semibold text-slate-700">
+                Account holder name
+              </span>
+              <input
+                value={settings.account_holder_name}
+                onChange={(e) => setSettings({ ...settings, account_holder_name: e.target.value })}
+                maxLength={60}
+                placeholder="e.g. Adnan Khan"
+                className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
+              />
+              <span className="mt-1 block text-xs text-slate-400">
+                Shown next to the payment numbers so customers send money to the right account.
+              </span>
             </label>
           </div>
         </div>

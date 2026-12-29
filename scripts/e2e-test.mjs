@@ -117,6 +117,7 @@ async function main() {
 
   console.log('\n== 2. Listing submission with screenshots (multipart) ==');
   let listingPublicId;
+  let customerThreadId; // set in section 4, reused by section 13
   {
     const shot1 = fs.readFileSync('/tmp/test-shots/shot1.png');
     const shot2 = fs.readFileSync('/tmp/test-shots/shot2.png');
@@ -242,9 +243,12 @@ async function main() {
     check('customer message sent while offline', send1.status === 200);
 
     const thread1 = await customer.req('/api/chat/messages?after=0');
-    check('thread has customer msg + offline auto-reply', thread1.data.messages.length === 2);
-    check('auto-reply text matches required wording', thread1.data.messages[1].body === 'Thank you for contacting ADNAN FF DEALER! Our admin is currently offline. Please wait. Your message has been received and our admin will reply when online.');
-    check('auto-reply flagged as admin + is_auto_reply', thread1.data.messages[1].sender_role === 'admin' && thread1.data.messages[1].is_auto_reply === true);
+    // Message 0 is the automated SELL notification inserted when this
+    // customer's listing was published in section 2 (receipt, already read);
+    // then the customer message and the offline auto-reply.
+    check('thread has sell notification + customer msg + offline auto-reply', thread1.data.messages.length === 3);
+    check('auto-reply text matches required wording', thread1.data.messages[2].body === 'Thank you for contacting ADNAN FF DEALER! Our admin is currently offline. Please wait. Your message has been received and our admin will reply when online.');
+    check('auto-reply flagged as admin + is_auto_reply', thread1.data.messages[2].sender_role === 'admin' && thread1.data.messages[2].is_auto_reply === true);
 
     // repeat message -> NO duplicate auto-reply
     await customer.req('/api/chat/messages', { method: 'POST', body: { body: 'Hello? Anyone there?' } });
@@ -257,6 +261,7 @@ async function main() {
     const myThread = threads.data.threads.find((t) => t.username === CUSTOMER.username);
     check('admin inbox shows customer thread', myThread !== undefined);
     check('admin inbox unread count correct', myThread?.unreadCount === 2);
+    customerThreadId = myThread.customerId;
 
     // admin navbar badge = total unread customer messages (was always 0 before the fix)
     const adminMe = await admin.req('/api/auth/me');
@@ -302,7 +307,8 @@ async function main() {
     check('customer receives admin reply', lastMsg.body.includes('available'));
 
     // messages persisted (poll returns full history)
-    check('conversation history persists (5 messages)', custView.data.messages.length === 5, `got ${custView.data.messages.length}`);
+    // 6 = sell notification + 2 customer msgs + auto-reply + customer msg + admin reply
+    check('conversation history persists (6 messages)', custView.data.messages.length === 6, `got ${custView.data.messages.length}`);
 
     // admin opens the conversation -> customer messages marked read
     await admin.req(`/api/chat/messages?customerId=${myThread.customerId}&after=0`);
@@ -427,6 +433,59 @@ async function main() {
 
     // restore default whatsapp for the site
     await admin.req('/api/admin/settings', { method: 'PUT', body: { whatsapp_number: '923000000000' } });
+  }
+
+  console.log('\n== 8b. Admin payment settings (JazzCash / EasyPaisa / holder) ==');
+  {
+    const pageHtmlBefore = await fetch(`${BASE}/listings/${listingPublicId}`).then((r) => r.text());
+    check('payment numbers hidden on listing page while unset', !pageHtmlBefore.includes('03001234567') && !pageHtmlBefore.includes('03458765432'));
+
+    const payPut = await admin.req('/api/admin/settings', {
+      method: 'PUT',
+      body: { jazzcash_number: '03001234567', easypaisa_number: '03458765432', account_holder_name: 'Adnan Khan' }
+    });
+    check(
+      'admin can set JazzCash + EasyPaisa + holder name',
+      payPut.status === 200 &&
+        payPut.data.settings.jazzcash_number === '03001234567' &&
+        payPut.data.settings.easypaisa_number === '03458765432' &&
+        payPut.data.settings.account_holder_name === 'Adnan Khan',
+      JSON.stringify(payPut.data)
+    );
+
+    const badJazz = await admin.req('/api/admin/settings', { method: 'PUT', body: { jazzcash_number: 'abc123' } });
+    check('invalid JazzCash number rejected (400)', badJazz.status === 400);
+    const badEP = await admin.req('/api/admin/settings', { method: 'PUT', body: { easypaisa_number: '+92 300 1234567' } });
+    check('EasyPaisa number with +/spaces rejected (400)', badEP.status === 400);
+    const forbSettings = await customer.req('/api/admin/settings', { method: 'PUT', body: { jazzcash_number: '03000000000' } });
+    check('customer cannot modify payment settings (403)', forbSettings.status === 403);
+
+    // Updated numbers appear automatically on public pages (guest view)
+    const listingHtml = await fetch(`${BASE}/listings/${listingPublicId}`).then((r) => r.text());
+    check('JazzCash number visible on listing page', listingHtml.includes('03001234567'));
+    check('EasyPaisa number visible on listing page', listingHtml.includes('03458765432'));
+    check('account holder name visible on listing page', listingHtml.includes('Adnan Khan'));
+
+    const homeHtml = await fetch(`${BASE}/`).then((r) => r.text());
+    check('payment numbers visible in footer on home page', homeHtml.includes('03001234567') && homeHtml.includes('03458765432'));
+
+    // chat page (customer signed in) shows the payment strip
+    const chatRes = await fetch(`${BASE}/chat`, { headers: { cookie: customer.cookie } });
+    const chatText = await chatRes.text();
+    check(
+      'signed-in customer sees payment strip in live chat',
+      chatRes.status === 200 && chatText.includes('03001234567') && chatText.includes('03458765432'),
+      `status=${chatRes.status}`
+    );
+
+    // clearing hides the sections again
+    const clearPut = await admin.req('/api/admin/settings', {
+      method: 'PUT',
+      body: { jazzcash_number: '', easypaisa_number: '', account_holder_name: '' }
+    });
+    check('admin can clear payment numbers', clearPut.status === 200 && clearPut.data.settings.jazzcash_number === '');
+    const listingHtmlCleared = await fetch(`${BASE}/listings/${listingPublicId}`).then((r) => r.text());
+    check('payment numbers hidden again after clearing', !listingHtmlCleared.includes('03001234567'));
   }
 
   console.log('\n== 9. Rate limiting & security ==');
@@ -651,6 +710,114 @@ async function main() {
     const stats = await admin.req('/api/admin/stats');
     const pv = stats.data.paymentVerifications;
     check('verification counters track outcomes', pv && pv.total >= 2 && pv.rejected >= 1 && pv.verified >= 1, JSON.stringify(pv));
+  }
+
+  console.log('\n== 13. Automated buy/sell chat notifications ==');
+  {
+    // resolve the seller's thread id (the second customer's chat thread)
+    const threadsPre = await admin.req('/api/chat/threads');
+    const sellerThreadRowPre = threadsPre.data.threads.find((t) => t.username === CUSTOMER2.username);
+    const sellerThreadId = sellerThreadRowPre?.customerId;
+    check('seller thread exists for notification tests', Boolean(sellerThreadId));
+    if (!sellerThreadId) throw new Error('seller thread missing — cannot run section 13');
+
+    // ---- A. SELL notification (from the section-2 publish) ----
+    const adminCustThread = await admin.req(`/api/chat/messages?customerId=${customerThreadId}&after=0`);
+    const sellNotif = adminCustThread.data.messages.find((m) => m.kind === 'sell_request');
+    check('sell notification stored in existing messages table', sellNotif !== undefined);
+    check('sell notification body matches required format', Boolean(
+      sellNotif &&
+        sellNotif.body.startsWith('NEW ID SELL REQUEST!') &&
+        sellNotif.body.includes('A customer wants to sell a Free Fire ID.') &&
+        sellNotif.body.includes(`Customer Name: ${CUSTOMER.username}`) &&
+        sellNotif.body.includes(`Customer ID: ${customerThreadId}`) &&
+        sellNotif.body.includes(`Listing ID: ${listingPublicId}`) &&
+        sellNotif.body.includes('Status: Published') &&
+        sellNotif.body.includes("Please check the customer's conversation.")
+    ), JSON.stringify(sellNotif?.body));
+    check('sell notification is an admin-role system message, not auto-reply', Boolean(
+      sellNotif && sellNotif.sender_role === 'admin' && sellNotif.is_auto_reply === false
+    ));
+    check('sell notification is a receipt (already read, no badge churn)', Boolean(
+      sellNotif && sellNotif.read_at !== null
+    ));
+
+    const custThreadView = await customer.req('/api/chat/messages?after=0');
+    check('customer sees the sell notification in own thread', custThreadView.data.messages.some((m) => m.kind === 'sell_request'));
+
+    // ---- B. buy-request security gates ----
+    const guestBuy = await guest.req(`/api/listings/${listingPublicId}/buy-request`, { method: 'POST' });
+    check('buy request requires login (401)', guestBuy.status === 401);
+
+    const adminBuy = await admin.req(`/api/listings/${listingPublicId}/buy-request`, { method: 'POST' });
+    check('admin cannot initiate buy request (403)', adminBuy.status === 403);
+
+    const ownerBuy = await customer.req(`/api/listings/${listingPublicId}/buy-request`, { method: 'POST' });
+    check('owner cannot buy own listing (400)', ownerBuy.status === 400);
+
+    const ghostBuy = await customer.req('/api/listings/FF-ZZZZZZ/buy-request', { method: 'POST' });
+    check('buy request on nonexistent listing (404)', ghostBuy.status === 404);
+
+    // ---- C. wanted (type=buy) listings never trigger notifications ----
+    const wantedForm = new FormData();
+    wantedForm.set('listing_type', 'buy');
+    wantedForm.set('title', 'Wanted: Level 40+ bulk diamonds account');
+    wantedForm.set('price', '5000');
+    wantedForm.set('account_level', '40');
+    wantedForm.set('rank', 'Gold');
+    wantedForm.set('description', 'Looking for a cheap account with at least one bundle, budget is flexible.');
+    wantedForm.append('images', new File([fs.readFileSync('/tmp/test-shots/shot1.png')], 'w.png', { type: 'image/png' }));
+    const wanted = await seller.req('/api/listings', { method: 'POST', form: wantedForm });
+    check('seller publishes a wanted (buy-type) listing', wanted.status === 201);
+    const wantedId = wanted.data.listing.public_id;
+
+    const sellerThreadAfterWanted = await admin.req(`/api/chat/messages?customerId=${sellerThreadId}&after=0`);
+    check('wanted listing publish sends NO sell notification', !sellerThreadAfterWanted.data.messages.some((m) => m.kind === 'sell_request'));
+
+    const buyWanted = await customer.req(`/api/listings/${wantedId}/buy-request`, { method: 'POST' });
+    check('buy request rejected on wanted (buy-type) listing (400)', buyWanted.status === 400);
+    await seller.req(`/api/listings/${wantedId}`, { method: 'DELETE' });
+
+    // ---- D. sold listings cannot be bought ----
+    await admin.req(`/api/listings/${listingPublicId}`, { method: 'PATCH', body: { status: 'sold' } });
+    const buySold = await seller.req(`/api/listings/${listingPublicId}/buy-request`, { method: 'POST' });
+    check('buy request rejected on sold listing (400)', buySold.status === 400);
+    await admin.req(`/api/listings/${listingPublicId}`, { method: 'PATCH', body: { status: 'published' } });
+
+    // ---- E. happy path: seller initiates the Buy ID process ----
+    const buy = await seller.req(`/api/listings/${listingPublicId}/buy-request`, { method: 'POST' });
+    check('customer buy request succeeds', buy.status === 200 && buy.data.ok === true && buy.data.duplicate === false, JSON.stringify(buy.data));
+
+    const sellerThread = await admin.req(`/api/chat/messages?customerId=${sellerThreadId}&after=0`);
+    const buyNotif = sellerThread.data.messages.find((m) => m.kind === 'buy_request');
+    check('buy notification delivered to the correct admin conversation', buyNotif !== undefined);
+    check('buy notification body matches required format', Boolean(
+      buyNotif &&
+        buyNotif.body.startsWith('NEW ID BUY REQUEST!') &&
+        buyNotif.body.includes('A customer wants to purchase a Free Fire ID.') &&
+        buyNotif.body.includes(`Customer Name: ${CUSTOMER2.username}`) &&
+        buyNotif.body.includes(`Customer ID: ${sellerThreadId}`) &&
+        buyNotif.body.includes(`Listing ID: ${listingPublicId}`) &&
+        buyNotif.body.includes('Listing Details: Mythic Level 62 Full Access Account') &&
+        buyNotif.body.includes('Please contact this customer.')
+    ), JSON.stringify(buyNotif?.body));
+
+    // ---- F. duplicate prevention ----
+    const buyAgain = await seller.req(`/api/listings/${listingPublicId}/buy-request`, { method: 'POST' });
+    check('repeated buy click is idempotent (duplicate flag)', buyAgain.status === 200 && buyAgain.data.ok === true && buyAgain.data.duplicate === true);
+    const sellerThreadAfterDup = await admin.req(`/api/chat/messages?customerId=${sellerThreadId}&after=0`);
+    check('duplicate buy notification NOT inserted', sellerThreadAfterDup.data.messages.filter((m) => m.kind === 'buy_request').length === 1);
+
+    // ---- G. admin inbox preview + customer badge semantics ----
+    const threads13 = await admin.req('/api/chat/threads');
+    const sellerThreadRow = threads13.data.threads.find((t) => t.username === CUSTOMER2.username);
+    check('admin inbox preview labels the buy notification', Boolean(
+      sellerThreadRow && sellerThreadRow.lastMessage.body.startsWith('[Buy Request] NEW ID BUY REQUEST!')
+    ), JSON.stringify(sellerThreadRow?.lastMessage));
+    check('notifications do not inflate admin unread counters', sellerThreadRow?.unreadCount === 0, `got ${sellerThreadRow?.unreadCount}`);
+
+    const sellerMe = await seller.req('/api/auth/me');
+    check('receipt notification does not inflate customer badge', sellerMe.data.unreadCount === 0, `got ${sellerMe.data.unreadCount}`);
   }
 
   console.log('\n=========================================');

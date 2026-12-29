@@ -20,6 +20,7 @@ interface Msg {
   sender_role: 'customer' | 'admin';
   body: string;
   is_auto_reply: boolean;
+  kind: 'sell_request' | 'buy_request' | null;
   created_at: string;
   read_at: string | null;
   sender_username?: string;
@@ -373,6 +374,30 @@ export default function AdminChatPage() {
 
               <div className="flex-1 space-y-3 overflow-y-auto bg-slate-50/60 px-4 py-4">
                 {messages.map((m) => {
+                  if (m.kind) {
+                    const isBuy = m.kind === 'buy_request';
+                    return (
+                      <div key={m.id} className="bubble-system" title={formatDateTime(m.created_at)}>
+                        <span
+                          className={`mb-2 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-black uppercase tracking-wider ${
+                            isBuy
+                              ? 'bg-sky-500/15 text-sky-500 border-sky-500/30'
+                              : 'bg-violet-500/15 text-violet-500 border-violet-500/30'
+                          }`}
+                        >
+                          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M22 2 11 13" />
+                            <path d="m22 2-7 20-4-9-9-4Z" />
+                          </svg>
+                          {isBuy ? 'BUY REQUEST' : 'SELL REQUEST'}
+                        </span>
+                        <div className="whitespace-pre-wrap break-words text-left">{m.body}</div>
+                        <span className="mt-1 block text-[10px] font-semibold text-slate-400">
+                          {timeAgo(m.created_at)}
+                        </span>
+                      </div>
+                    );
+                  }
                   if (m.is_auto_reply) {
                     return (
                       <div key={m.id} className="bubble-system" title={formatDateTime(m.created_at)}>

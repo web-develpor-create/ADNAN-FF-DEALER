@@ -30,6 +30,7 @@ export async function GET(_req: NextRequest) {
               lm.body AS last_message_body,
               lm.sender_role AS last_sender_role,
               lm.attachment_id IS NOT NULL AS last_has_attachment,
+              lm.kind AS last_kind,
               lm.created_at AS last_message_at
        FROM thread_info ti
        JOIN users u ON u.id = ti.customer_id
@@ -48,7 +49,13 @@ export async function GET(_req: NextRequest) {
         unreadCount: r.unread_count,
         unreadPayments: r.unread_payments,
         lastMessage: {
-          body: r.last_has_attachment ? (r.last_message_body ? `[Screenshot] ${r.last_message_body}` : '[Screenshot]') : r.last_message_body,
+          body: r.last_has_attachment
+            ? (r.last_message_body ? `[Screenshot] ${r.last_message_body}` : '[Screenshot]')
+            : r.last_kind === 'buy_request'
+              ? `[Buy Request] ${r.last_message_body ?? ''}`
+              : r.last_kind === 'sell_request'
+                ? `[Sell Request] ${r.last_message_body ?? ''}`
+                : r.last_message_body,
           fromAdmin: r.last_sender_role === 'admin',
           hasAttachment: r.last_has_attachment,
           at: r.last_message_at

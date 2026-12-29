@@ -1,6 +1,7 @@
 import { query } from './db';
 import { countActiveAdminSessions } from './auth';
 import { getSettings } from './settings';
+import type { PoolClient } from 'pg';
 
 export interface AdminStatus {
   online: boolean;
@@ -56,4 +57,80 @@ export async function pickAdminSenderId(): Promise<number | null> {
     "SELECT id FROM users WHERE role = 'admin' ORDER BY id ASC LIMIT 1"
   );
   return rows[0]?.id ?? null;
+}
+
+/* ------------------------------------------------------------------ */
+/* AUTOMATED CHAT NOTIFICATIONS                                        */
+/* System notifications live in the SAME messages table (no separate   */
+/* chat system). kind is 'sell_request' | 'buy_request', listing_id    */
+/* links the notification to the listing. A partial UNIQUE index on    */
+/* (customer_id, kind, listing_id) makes duplicate notifications for   */
+/* the same listing impossible even under concurrent requests.         */
+/* Notifications are receipts of the customer's own action, so they    */
+/* are stored already-read (read_at = NOW()) and never inflate the     */
+/* customer's unread badge or the admin's inbox counters.              */
+/* ------------------------------------------------------------------ */
+
+export type ChatNotificationKind = 'sell_request' | 'buy_request';
+
+/** Any query runner with a pg-compatible query(): the pool client or an open transaction. */
+type QueryFn = Pick<PoolClient, 'query'>;
+
+export function buildSellNotificationBody(customer: { id: number; username: string }, listing: { public_id: string }): string {
+  return [
+    'NEW ID SELL REQUEST!',
+    '',
+    'A customer wants to sell a Free Fire ID.',
+    '',
+    `Customer Name: ${customer.username}`,
+    `Customer ID: ${customer.id}`,
+    `Listing ID: ${listing.public_id}`,
+    'Status: Published',
+    '',
+    "Please check the customer's conversation."
+  ].join('\n');
+}
+
+export function buildBuyNotificationBody(
+  customer: { id: number; username: string },
+  listing: { public_id: string; title: string; price: number; account_level: number; rank: string }
+): string {
+  return [
+    'NEW ID BUY REQUEST!',
+    '',
+    'A customer wants to purchase a Free Fire ID.',
+    '',
+    `Customer Name: ${customer.username}`,
+    `Customer ID: ${customer.id}`,
+    `Listing ID: ${listing.public_id}`,
+    `Listing Details: ${listing.title} — PKR ${listing.price.toLocaleString('en-PK')} · Level ${listing.account_level} · ${listing.rank}`,
+    '',
+    'Please contact this customer.'
+  ].join('\n');
+}
+
+/**
+ * Insert an automated admin notification into a customer's thread.
+ * Returns true when inserted, false when it already existed (duplicate
+ * suppressed by the unique index). Safe inside a transaction.
+ */
+export async function insertChatNotification(
+  qf: QueryFn,
+  opts: {
+    customerId: number;
+    adminSenderId: number;
+    kind: ChatNotificationKind;
+    listingId: number;
+    body: string;
+  }
+): Promise<boolean> {
+  const result = await qf.query(
+    `INSERT INTO messages
+       (customer_id, sender_role, sender_id, body, is_auto_reply, read_at, kind, listing_id)
+     VALUES ($1, 'admin', $2, $3, FALSE, NOW(), $4, $5)
+     ON CONFLICT (customer_id, kind, listing_id) WHERE kind IS NOT NULL AND listing_id IS NOT NULL
+     DO NOTHING`,
+    [opts.customerId, opts.adminSenderId, opts.body, opts.kind, opts.listingId]
+  );
+  return (result.rowCount ?? 0) > 0;
 }

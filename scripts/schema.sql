@@ -160,6 +160,19 @@ CREATE TABLE IF NOT EXISTS payment_audit_log (
 -- Messages may carry an attachment (image-only messages keep body = '').
 ALTER TABLE messages ADD COLUMN IF NOT EXISTS attachment_id INTEGER REFERENCES chat_attachments(id);
 
+-- ---------- AUTOMATED CHAT NOTIFICATIONS (buy / sell requests) ----------
+-- System-generated notifications live in the SAME messages table (no separate
+-- chat system). `kind` is NULL for every normal message written by a human.
+-- A partial UNIQUE index makes duplicate notifications for the same
+-- customer + kind + listing IMPOSSIBLE at the database level, even under
+-- concurrent requests — enforcing "prevent duplicate notifications".
+ALTER TABLE messages ADD COLUMN IF NOT EXISTS kind TEXT;
+ALTER TABLE messages ADD COLUMN IF NOT EXISTS listing_id INTEGER REFERENCES listings(id) ON DELETE SET NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_messages_notification
+  ON messages (customer_id, kind, listing_id)
+  WHERE kind IS NOT NULL AND listing_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_messages_listing ON messages (listing_id) WHERE listing_id IS NOT NULL;
+
 -- ---------- INDEXES ----------
 CREATE INDEX IF NOT EXISTS idx_listings_status_type_created ON listings (status, listing_type, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_listings_price ON listings (price);

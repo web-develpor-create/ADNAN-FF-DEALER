@@ -44,7 +44,12 @@ async function main() {
     contact_email: 'support@adnanffdealer.com',
     admin_online: 'false',
     offline_autoreply:
-      'Thank you for contacting ADNAN FF DEALER! Our admin is currently offline. Please wait. Your message has been received and our admin will reply when online.'
+      'Thank you for contacting ADNAN FF DEALER! Our admin is currently offline. Please wait. Your message has been received and our admin will reply when online.',
+    // Payment account numbers are stored in the DB and managed by the admin —
+    // never hardcoded anywhere. Empty until the admin sets them.
+    jazzcash_number: '',
+    easypaisa_number: '',
+    account_holder_name: ''
   };
   for (const [key, value] of Object.entries(defaults)) {
     await client.query(

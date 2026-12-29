@@ -117,7 +117,22 @@ export const settingsUpdateSchema = z.object({
     .optional(),
   contact_email: z.string().trim().email('Enter a valid email').max(160).optional(),
   admin_online: z.enum(['true', 'false']).optional(),
-  offline_autoreply: z.string().trim().min(10).max(1000).optional()
+  offline_autoreply: z.string().trim().min(10).max(1000).optional(),
+  // Payment account details (Admin Settings → Payment accounts).
+  // Empty string clears a value; digits only, 10-15 (covers 03XX… and 923XX…).
+  jazzcash_number: z
+    .string()
+    .trim()
+    .regex(/^\d{10,15}$/, 'JazzCash number must be 10-15 digits, without + or spaces')
+    .or(z.literal(''))
+    .optional(),
+  easypaisa_number: z
+    .string()
+    .trim()
+    .regex(/^\d{10,15}$/, 'EasyPaisa number must be 10-15 digits, without + or spaces')
+    .or(z.literal(''))
+    .optional(),
+  account_holder_name: z.string().trim().max(60, 'Account holder name is too long').optional()
 });
 
 /* ---------------- Reports ---------------- */

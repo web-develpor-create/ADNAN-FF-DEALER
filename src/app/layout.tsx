@@ -43,12 +43,18 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   let siteName = 'ADNAN FF DEALER';
   let whatsapp = '923000000000';
   let contactEmail = 'support@adnanffdealer.com';
+  let jazzcash = '';
+  let easypaisa = '';
+  let holderName = '';
 
   try {
     const settings = await getSettings();
     siteName = settings.site_name;
     whatsapp = settings.whatsapp_number;
     contactEmail = settings.contact_email;
+    jazzcash = settings.jazzcash_number;
+    easypaisa = settings.easypaisa_number;
+    holderName = settings.account_holder_name;
   } catch {
     // Database not reachable yet — render with safe defaults instead of crashing
   }
@@ -67,7 +73,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body className="flex min-h-screen flex-col">
         <Navbar />
         <main className="flex-1">{children}</main>
-        <Footer siteName={siteName} contactEmail={contactEmail} />
+        <Footer
+          siteName={siteName}
+          contactEmail={contactEmail}
+          jazzcashNumber={jazzcash}
+          easypaisaNumber={easypaisa}
+          accountHolderName={holderName}
+        />
         <WhatsAppButton number={whatsapp} />
       </body>
     </html>
