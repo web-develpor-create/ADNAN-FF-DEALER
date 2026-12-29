@@ -11,3 +11,4 @@ data/
 .zcode-site.json
 tool-results/
 download/
+scripts/shot-pages.mjs

@@ -237,7 +237,7 @@ export default function AdminChatPage() {
     <div className="animate-fade-in">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-black tracking-tight text-slate-900">Chat inbox</h1>
+          <h1 className="text-2xl font-hero font-black italic tracking-tight text-slate-900">Chat inbox</h1>
           <p className="mt-1 text-sm text-slate-500">
             Customer conversations in real time. Toggle your availability below.
           </p>

@@ -20,7 +20,7 @@ export default async function ChatPage() {
               <path d="M21 12a8 8 0 1 0-3.5 6.6L21 21l-1.2-3.4A7.97 7.97 0 0 0 21 12Z" />
             </svg>
           </span>
-          <h1 className="mt-4 text-2xl font-black tracking-tight text-slate-900">
+          <h1 className="mt-4 text-2xl font-hero font-black italic tracking-tight text-slate-900">
             Sign in to use live chat
           </h1>
           <p className="mx-auto mt-2 max-w-md text-sm text-slate-500">

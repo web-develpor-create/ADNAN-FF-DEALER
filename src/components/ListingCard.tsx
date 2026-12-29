@@ -23,10 +23,10 @@ export default function ListingCard({ listing }: { listing: ListingCardData }) {
   return (
     <Link
       href={`/listings/${listing.public_id}`}
-      className="card-lift group flex flex-col overflow-hidden rounded-2xl border border-slate-100 bg-surface shadow-card"
+      className="neon-frame card-lift group flex flex-col overflow-hidden rounded-2xl bg-surface"
     >
       {/* Screenshot */}
-      <div className="relative aspect-[16/10] w-full overflow-hidden bg-gradient-to-br from-slate-100 to-brand-50">
+      <div className="relative aspect-[16/10] w-full overflow-hidden">
         {listing.cover_image_id ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -36,24 +36,33 @@ export default function ListingCard({ listing }: { listing: ListingCardData }) {
             className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
           />
         ) : (
-          <div className="flex h-full w-full items-center justify-center text-brand-300">
-            <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6">
-              <rect x="3" y="5" width="18" height="14" rx="2" />
-              <path d="m3 15 4-4a2 2 0 0 1 2.8 0L14 15.2" />
-              <circle cx="9" cy="9" r="1.6" />
-              <path d="M14.5 14.5 16 13l5 5" />
-            </svg>
+          // Generated neon backdrop keeps empty-card slots premium instead of an empty gray box
+          <div className="relative h-full w-full">
+            <div
+              className="absolute inset-0 bg-cover bg-center transition-transform duration-500 group-hover:scale-105"
+              style={{ backgroundImage: "url('/card-backdrop.png')" }}
+              aria-hidden="true"
+            />
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-canvas/45 text-brand-200">
+              <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M6 12h4m2 0h4M8 9.5h.01M16 9.5h.01" />
+                <rect x="2" y="6" width="20" height="12" rx="4" />
+              </svg>
+              <span className="text-[11px] font-bold uppercase tracking-widest text-n-500">
+                {listing.rank} · Level {listing.account_level}
+              </span>
+            </div>
           </div>
         )}
         <span
-          className={`absolute left-3 top-3 rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-white shadow-md ${
+          className={`absolute left-3 top-3 rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-white shadow-lg ${
             isSell ? 'bg-emerald-500/120' : 'bg-amber-500/120'
           }`}
         >
           {isSell ? 'For Sale' : 'Wanted'}
         </span>
         {listing.status === 'sold' && (
-          <span className="absolute inset-0 flex items-center justify-center bg-slate-900/55 text-lg font-black uppercase tracking-widest text-white">
+          <span className="absolute inset-0 flex items-center justify-center bg-slate-900/55 text-lg font-black uppercase tracking-widest text-white backdrop-blur-[2px]">
             Sold
           </span>
         )}
@@ -74,7 +83,7 @@ export default function ListingCard({ listing }: { listing: ListingCardData }) {
           <h3 className="line-clamp-2 text-sm font-bold leading-snug text-n-900 transition-colors group-hover:text-brand-300">
             {listing.title}
           </h3>
-          <span className="shrink-0 rounded-lg border border-brand-500/25 bg-brand-600/10 px-2.5 py-1 text-sm font-extrabold text-brand-300">
+          <span className="price-chip shrink-0 rounded-lg px-2.5 py-1 text-sm font-extrabold">
             {formatPKR(listing.price)}
           </span>
         </div>
@@ -83,7 +92,7 @@ export default function ListingCard({ listing }: { listing: ListingCardData }) {
           <span className="rounded-md bg-n-100 px-2 py-0.5 text-[11px] font-semibold text-n-500">
             Level {listing.account_level}
           </span>
-          <span className="rounded-md bg-brand-600/12 px-2 py-0.5 text-[11px] font-semibold text-brand-300">
+          <span className="rounded-md border border-brand-500/30 bg-brand-600/15 px-2 py-0.5 text-[11px] font-semibold text-brand-300">
             {listing.rank}
           </span>
         </div>

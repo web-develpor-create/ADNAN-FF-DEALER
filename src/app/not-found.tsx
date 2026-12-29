@@ -9,7 +9,7 @@ export default function NotFound() {
           <path d="m21 21-4.3-4.3" />
         </svg>
       </span>
-      <h1 className="mt-6 text-4xl font-black tracking-tight text-slate-900">404</h1>
+      <h1 className="mt-6 text-4xl font-hero font-black italic tracking-tight text-slate-900">404</h1>
       <p className="mt-2 text-base font-semibold text-slate-700">
         This page or listing doesn&apos;t exist
       </p>

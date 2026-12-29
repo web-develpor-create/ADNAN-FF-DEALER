@@ -10,7 +10,8 @@ const MARK_SIZES = {
 } as const;
 
 /**
- * The ADNAN FF DEALER brand mark — gradient badge with the AF monogram.
+ * The ADNAN FF DEALER brand mark — glowing gradient badge with the AF
+ * monogram topped by a golden crown (reference brand lock-up).
  * Single source of truth for the logo everywhere (nav, footer, auth pages).
  */
 export function LogoMark({
@@ -24,8 +25,20 @@ export function LogoMark({
   return (
     <span
       aria-hidden="true"
-      className={`flex shrink-0 items-center justify-center bg-gradient-to-br from-brand-500 to-brand-700 font-black text-white ${s.box} ${s.shadow} ${className}`}
+      className={`relative flex shrink-0 items-center justify-center bg-gradient-to-br from-brand-500 to-brand-800 font-black text-white ${s.box} ${s.shadow} ${className}`}
     >
+      <svg
+        className="absolute -top-2.5 left-1/2 -translate-x-1/2 drop-shadow-[0_0_6px_rgba(250,204,21,0.75)]"
+        width="18"
+        height="12"
+        viewBox="0 0 24 16"
+        fill="rgb(250 204 21)"
+        stroke="rgb(161 98 7)"
+        strokeWidth="0.8"
+        strokeLinejoin="round"
+      >
+        <path d="M2 13 4 5l4.5 3.5L12 2l3.5 6.5L20 5l2 8Z" />
+      </svg>
       AF
     </span>
   );

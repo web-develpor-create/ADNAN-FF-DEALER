@@ -15,7 +15,16 @@ export default function Footer({
   accountHolderName?: string;
 }) {
   return (
-    <footer className="border-t border-line/70 bg-canvas-2/70">
+    <footer className="relative border-t border-line/70 bg-canvas-2/70">
+      {/* Neon top accent line */}
+      <div
+        className="absolute inset-x-0 top-0 h-px"
+        style={{
+          background:
+            'linear-gradient(90deg, transparent, rgb(var(--accent) / 0.7), rgb(var(--glow-2) / 0.7), transparent)'
+        }}
+        aria-hidden="true"
+      />
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6">
         <div className="grid gap-10 md:grid-cols-3">
           {/* Brand */}

@@ -54,7 +54,7 @@ function RegisterForm() {
       <div className="rounded-2xl border border-slate-100 bg-surface p-8 shadow-card">
         <div className="text-center">
           <LogoMark size="md" className="mx-auto" />
-          <h1 className="mt-4 text-2xl font-black tracking-tight text-slate-900">Create account</h1>
+          <h1 className="mt-4 text-2xl font-hero font-black italic tracking-tight text-slate-900">Create account</h1>
           <p className="mt-1.5 text-sm text-slate-500">
             Join ADNAN FF DEALER to buy and sell Free Fire IDs
           </p>

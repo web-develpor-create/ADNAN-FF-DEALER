@@ -11,7 +11,7 @@ export const metadata = {
 export default function ListingsPage() {
   return (
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
-      <h1 className="text-3xl font-black tracking-tight text-slate-900">Browse Free Fire IDs</h1>
+      <h1 className="text-3xl font-hero font-black italic tracking-tight text-slate-900">Browse Free Fire IDs</h1>
       <p className="mt-1.5 text-sm text-slate-500">
         Real screenshots for every ID. Use the filters to find exactly what you need.
       </p>

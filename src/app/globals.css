@@ -11,39 +11,39 @@
 :root,
 html[data-theme='midnight'] {
   color-scheme: dark;
-  /* neutral scale (drives every slate-* text and background class) */
-  --n-50: 15 23 42;   /* subtle hover bg on dark */
-  --n-100: 21 32 48;  /* borders soft */
-  --n-200: 30 41 59;  /* borders */
-  --n-300: 51 65 85;
-  --n-400: 100 116 139;
-  --n-500: 148 163 184;
-  --n-600: 203 213 225;
-  --n-700: 226 232 240;
-  --n-800: 241 245 249;
-  --n-900: 248 250 252;
+  /* neutral scale — navy-tinted slate (drives every slate-* utility) */
+  --n-50: 13 18 38;   /* subtle hover bg on dark */
+  --n-100: 19 25 48;  /* borders soft */
+  --n-200: 27 34 62;  /* borders */
+  --n-300: 48 56 88;
+  --n-400: 105 112 150;
+  --n-500: 152 158 194;
+  --n-600: 205 208 232;
+  --n-700: 228 230 243;
+  --n-800: 242 243 250;
+  --n-900: 249 250 253;
   --n-950: 255 255 255;
-  /* surfaces */
-  --canvas: 4 7 16;        /* page background */
-  --canvas-2: 8 13 26;     /* wells, inputs, code */
-  --surface: 12 19 36;     /* cards */
-  --surface-2: 17 26 46;   /* raised cards, hover */
-  --line: 30 41 59;        /* default border */
-  --line-strong: 51 65 85;
-  /* accent — electric blue */
-  --accent: 37 99 235;
-  --accent-strong: 96 165 250;
-  --accent-bright: 147 197 253;
-  --accent-soft: 30 58 138;       /* brand-50/100 role: tinted bg */
-  --accent-soft-2: 30 64 175;
+  /* surfaces — deep navy to near-black */
+  --canvas: 4 6 18;        /* page background */
+  --canvas-2: 7 10 26;     /* wells, inputs, code */
+  --surface: 11 16 34;     /* cards */
+  --surface-2: 16 22 44;   /* raised cards, hover */
+  --line: 27 34 62;        /* default border */
+  --line-strong: 48 56 88;
+  /* accent — electric violet */
+  --accent: 139 92 246;
+  --accent-strong: 167 139 250;
+  --accent-bright: 196 181 253;
+  --accent-soft: 76 29 149;       /* brand-50/100 role: tinted bg */
+  --accent-soft-2: 91 33 182;
   --accent-on: 255 255 255;       /* text on accent bg */
-  --accent-on-soft: 191 219 254;  /* brand-200 role: soft text on tinted bg */
-  /* hero glow pair */
-  --glow-1: 37 99 235;
-  --glow-2: 14 165 233;
-  --hero-overlay: 4 7 16;
-  --ring: 59 130 246;
-  --shadow-tint: 2 6 23;
+  --accent-on-soft: 221 214 254;  /* brand-200 role: soft text on tinted bg */
+  /* hero glow pair — violet + fuchsia neon */
+  --glow-1: 139 92 246;
+  --glow-2: 217 70 239;
+  --hero-overlay: 4 6 18;
+  --ring: 167 139 250;
+  --shadow-tint: 2 4 14;
 }
 
 html[data-theme='purple'] {
@@ -483,4 +483,109 @@ input[type='number']::-webkit-inner-spin-button {
 input[type='number'] {
   -moz-appearance: textfield;
   appearance: textfield;
+}
+
+/* ==========================================================================
+   Cinematic esports layer — reference-matched hero & neon components
+   ========================================================================== */
+
+/* Hero display headline — heavy italic esports face */
+.font-hero {
+  font-family: 'Exo 2', 'Sora', 'Inter', ui-sans-serif, system-ui, sans-serif;
+  font-style: italic;
+  letter-spacing: -0.02em;
+}
+
+/* Hero artwork: blends the cinematic key art into the page canvas */
+.hero-art {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: 72% 28%;
+  pointer-events: none;
+}
+.hero-art::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, rgb(var(--canvas)) 4%, rgb(var(--canvas) / 0.92) 26%, rgb(var(--canvas) / 0.38) 52%, rgb(var(--canvas) / 0.06) 74%, rgb(var(--canvas) / 0.4) 100%),
+    linear-gradient(0deg, rgb(var(--canvas) / 0.85) 0%, transparent 34%),
+    linear-gradient(180deg, rgb(var(--canvas) / 0.55) 0%, transparent 26%);
+}
+
+/* Golden accent for crowns, stars and highlight copy */
+.text-gold { color: rgb(250 204 21); }
+.bg-gold { background-color: rgb(250 204 21); }
+
+/* Neon text glow for display headings */
+.text-glow {
+  text-shadow: 0 0 18px rgb(var(--accent) / 0.55), 0 0 44px rgb(var(--glow-2) / 0.3);
+}
+
+/* Glass pill — top navigation and floating chips */
+.pill-nav {
+  background: linear-gradient(135deg, rgb(var(--surface) / 0.88), rgb(var(--surface) / 0.66));
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgb(var(--accent) / 0.22);
+  box-shadow:
+    0 1px 0 0 rgb(var(--accent-on) / 0.04) inset,
+    0 10px 34px -12px rgb(var(--accent) / 0.35);
+}
+
+/* Active nav link — purple neon pill */
+.nav-active {
+  background: linear-gradient(135deg, rgb(var(--accent) / 0.95), rgb(var(--accent-soft-2) / 0.95));
+  color: rgb(var(--accent-on));
+  box-shadow: 0 0 0 1px rgb(var(--accent-bright) / 0.35), 0 6px 22px -6px rgb(var(--accent) / 0.7);
+}
+
+/* Glowing frame — premium cards with neon border */
+.neon-frame {
+  border: 1px solid rgb(var(--accent) / 0.3);
+  box-shadow:
+    0 0 0 1px rgb(var(--accent) / 0.08),
+    0 0 24px -6px rgb(var(--accent) / 0.28),
+    0 14px 38px -12px rgb(var(--shadow-tint) / 0.5);
+  transition: box-shadow 0.3s ease, border-color 0.3s ease, transform 0.3s ease;
+}
+.neon-frame:hover {
+  border-color: rgb(var(--accent) / 0.6);
+  box-shadow:
+    0 0 0 1px rgb(var(--accent) / 0.18),
+    0 0 34px -6px rgb(var(--accent) / 0.45),
+    0 18px 46px -12px rgb(var(--shadow-tint) / 0.6);
+}
+
+/* Neon price chip */
+.price-chip {
+  background: linear-gradient(135deg, rgb(var(--accent) / 0.2), rgb(var(--accent-soft) / 0.4));
+  border: 1px solid rgb(var(--accent) / 0.4);
+  color: rgb(var(--accent-bright));
+  text-shadow: 0 0 12px rgb(var(--accent) / 0.5);
+}
+
+/* Category sidebar item */
+.cat-item {
+  transition: background-color 0.25s ease, border-color 0.25s ease, transform 0.25s ease;
+}
+.cat-item:hover {
+  background: rgb(var(--accent) / 0.12);
+  border-color: rgb(var(--accent) / 0.45);
+  transform: translateX(3px);
+}
+
+/* Services strip icon bubble */
+.service-icon {
+  background: linear-gradient(135deg, rgb(var(--accent) / 0.22), rgb(var(--accent-soft) / 0.45));
+  border: 1px solid rgb(var(--accent) / 0.35);
+  box-shadow: 0 0 16px -4px rgb(var(--accent) / 0.4);
+}
+
+/* Section heading chip (icon holder) */
+.section-chip {
+  background: linear-gradient(135deg, rgb(var(--accent) / 0.9), rgb(var(--accent-soft-2) / 0.9));
+  color: rgb(var(--accent-on));
+  box-shadow: 0 0 18px -4px rgb(var(--accent) / 0.6);
 }

@@ -119,7 +119,7 @@ export default function ManageListingsPage() {
 
   return (
     <div className="animate-fade-in">
-      <h1 className="text-2xl font-black tracking-tight text-slate-900">Manage listings</h1>
+      <h1 className="text-2xl font-hero font-black italic tracking-tight text-slate-900">Manage listings</h1>
       <p className="mt-1 text-sm text-slate-500">
         Edit prices, change status, or remove any listing. Every change is real and instant.
       </p>

@@ -100,7 +100,7 @@ export default function SettingsPage() {
 
   return (
     <div className="animate-fade-in">
-      <h1 className="text-2xl font-black tracking-tight text-slate-900">Website settings</h1>
+      <h1 className="text-2xl font-hero font-black italic tracking-tight text-slate-900">Website settings</h1>
       <p className="mt-1 text-sm text-slate-500">
         These values are used across the whole website — header, footer, contact buttons and chat.
       </p>

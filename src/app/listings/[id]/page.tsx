@@ -155,7 +155,7 @@ export default async function ListingDetailPage({
               </span>
             </div>
 
-            <h1 className="mt-3 text-2xl font-black leading-tight tracking-tight text-slate-900">
+            <h1 className="mt-3 text-2xl font-hero font-black italic leading-tight tracking-tight text-slate-900">
               {listing.title}
             </h1>
 

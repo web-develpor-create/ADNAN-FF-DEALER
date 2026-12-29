@@ -26,7 +26,7 @@ export default async function SellPage({
               <path d="M7 11V7a5 5 0 0 1 10 0v4" />
             </svg>
           </span>
-          <h1 className="mt-4 text-2xl font-black tracking-tight text-slate-900">
+          <h1 className="mt-4 text-2xl font-hero font-black italic tracking-tight text-slate-900">
             Sign in to submit a listing
           </h1>
           <p className="mx-auto mt-2 max-w-md text-sm text-slate-500">
@@ -54,7 +54,7 @@ export default async function SellPage({
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
-      <h1 className="text-3xl font-black tracking-tight text-slate-900">Submit a Free Fire ID</h1>
+      <h1 className="text-3xl font-hero font-black italic tracking-tight text-slate-900">Submit a Free Fire ID</h1>
       <p className="mt-1.5 text-sm text-slate-500">
         Fill in the details and upload real screenshots. Valid listings are{' '}
         <strong className="font-bold text-slate-700">published automatically</strong> — no waiting.

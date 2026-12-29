@@ -135,7 +135,7 @@ export default function PaymentsPage() {
     <div className="animate-fade-in">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-black tracking-tight text-slate-900">Payment records</h1>
+          <h1 className="text-2xl font-hero font-black italic tracking-tight text-slate-900">Payment records</h1>
           <p className="mt-1 text-sm text-slate-500">
             Your real deal ledger — record every completed trade with buyer, seller and method.
           </p>
