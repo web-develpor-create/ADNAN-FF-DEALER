@@ -8,4 +8,6 @@ __pycache__/
 data/
 /tmp
 .zcode-site/
+.zcode-site.json
+tool-results/
 download/
