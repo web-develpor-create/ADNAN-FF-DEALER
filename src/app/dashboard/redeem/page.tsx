@@ -18,14 +18,15 @@ export default async function RedeemPage() {
   if (!user) redirect('/login?next=/dashboard/redeem');
   if (user.role === 'admin') redirect('/dashboard/gift-cards');
 
-  // The customer's own genuine redemption history.
+  // The customer's own genuine redemption history (with the reward credited).
   const myRedemptions = await query<{
     code: string;
     card_name: string;
     card_price: number;
+    reward_value: number;
     redeemed_at: Date;
   }>(
-    `SELECT c.code, g.name AS card_name, g.price AS card_price, c.redeemed_at
+    `SELECT c.code, g.name AS card_name, g.price AS card_price, g.reward_value, c.redeemed_at
      FROM gift_card_codes c
      JOIN gift_cards g ON g.id = c.card_id
      WHERE c.redeemed_by = $1 AND c.status = 'redeemed'
@@ -62,7 +63,11 @@ export default async function RedeemPage() {
                   </div>
                   <div className="text-right">
                     <p className="text-sm font-black text-brand-700">
-                      {r.card_price > 0 ? `PKR ${r.card_price.toLocaleString('en-PK')}` : ''}
+                      {r.reward_value > 0
+                        ? `+PKR ${r.reward_value.toLocaleString('en-PK')}`
+                        : r.card_price > 0
+                          ? `PKR ${r.card_price.toLocaleString('en-PK')}`
+                          : ''}
                     </p>
                     <p className="text-[11px] text-slate-400">{formatDateTime(r.redeemed_at)}</p>
                   </div>

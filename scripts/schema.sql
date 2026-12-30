@@ -426,3 +426,82 @@ CREATE TABLE IF NOT EXISTS wallet_audit_log (
 );
 CREATE INDEX IF NOT EXISTS idx_wallet_audit_entity ON wallet_audit_log (entity_type, entity_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_wallet_audit_action ON wallet_audit_log (action, created_at DESC);
+
+-- ============================================================
+-- ADDITIONAL FEATURES: GIFT CARD IMAGES / CODE EXPIRY /
+-- REWARD CREDITING / DIAMOND TOP-UP ORDERS
+-- ============================================================
+
+-- ---------- GIFT CARD IMAGE (one replaceable image per card) ----------
+-- Stored INSIDE PostgreSQL (BYTEA) like listing images; served through the
+-- public /api/gift-cards/[id]/image route (product artwork only). The admin
+-- upload endpoint replaces the row (UNIQUE card_id) — never duplicates it.
+CREATE TABLE IF NOT EXISTS gift_card_images (
+  id            SERIAL PRIMARY KEY,
+  card_id       INTEGER NOT NULL UNIQUE REFERENCES gift_cards(id) ON DELETE CASCADE,
+  mime_type     TEXT NOT NULL,
+  byte_size     INTEGER NOT NULL,
+  original_name TEXT,                    -- display only; never trusted
+  stored_name   TEXT NOT NULL,           -- server-generated random filename
+  sha256        TEXT NOT NULL,
+  data          BYTEA NOT NULL,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- ---------- CODE EXPIRY (optional per-code deadline) ----------
+-- NULL = never expires. Expired codes are NOT redeemable and are excluded
+-- from the real availability counts everywhere.
+ALTER TABLE gift_card_codes ADD COLUMN IF NOT EXISTS expires_at TIMESTAMPTZ;
+CREATE INDEX IF NOT EXISTS idx_gift_codes_expiry ON gift_card_codes (card_id, status, expires_at);
+
+-- ---------- CONFIGURED REWARD (PKR credited to the wallet on redemption) ----------
+-- The reward is applied through the SAME append-only wallet ledger — no
+-- second wallet, no duplicate balance. reward_value = 0 means the card's
+-- value is the code itself (admin fulfils per the card description).
+ALTER TABLE gift_cards ADD COLUMN IF NOT EXISTS reward_value INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE gift_cards DROP CONSTRAINT IF EXISTS gift_cards_reward_value_check;
+ALTER TABLE gift_cards ADD CONSTRAINT gift_cards_reward_value_check CHECK (reward_value >= 0);
+
+-- ---------- LEDGER: new kinds for gift rewards + diamond top-up orders ----------
+ALTER TABLE wallet_transactions DROP CONSTRAINT IF EXISTS wallet_transactions_kind_check;
+ALTER TABLE wallet_transactions ADD CONSTRAINT wallet_transactions_kind_check
+  CHECK (kind IN ('topup', 'admin_credit', 'admin_debit', 'withdrawal',
+                  'gift_reward', 'topup_order', 'topup_order_refund'));
+
+-- ---------- DIAMOND TOP-UP PACKAGES (admin-configured catalog) ----------
+CREATE TABLE IF NOT EXISTS diamond_packages (
+  id         SERIAL PRIMARY KEY,
+  name       TEXT NOT NULL,
+  diamonds   INTEGER NOT NULL CHECK (diamonds > 0),
+  price      INTEGER NOT NULL CHECK (price > 0),   -- PKR, paid from wallet balance
+  active     BOOLEAN NOT NULL DEFAULT TRUE,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_diamond_packages_active ON diamond_packages (active, sort_order);
+
+-- ---------- DIAMOND TOP-UP ORDERS (paid from wallet, admin fulfilled) ----------
+-- The wallet debit happens EXACTLY ONCE at order creation (inside the same
+-- transaction, under the per-user advisory lock). A rejection refunds the
+-- exact amount back through the ledger; a completion only flips the status.
+CREATE TABLE IF NOT EXISTS topup_orders (
+  id             SERIAL PRIMARY KEY,
+  request_code   TEXT UNIQUE NOT NULL,              -- TOP-XXXXXXXX
+  user_id        INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  package_id     INTEGER REFERENCES diamond_packages(id) ON DELETE SET NULL,
+  package_name   TEXT NOT NULL,                     -- snapshot at purchase time
+  diamonds       INTEGER NOT NULL,
+  price          INTEGER NOT NULL CHECK (price > 0),
+  ff_uid         TEXT NOT NULL,                     -- Free Fire account UID
+  note           TEXT,
+  status         TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'completed', 'rejected')),
+  decided_by     INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  decided_at     TIMESTAMPTZ,
+  admin_note     TEXT,
+  whatsapp_status TEXT,                             -- sent | failed | skipped_unconfigured
+  created_at     TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at     TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_topup_orders_status ON topup_orders (status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_topup_orders_user ON topup_orders (user_id, created_at DESC);

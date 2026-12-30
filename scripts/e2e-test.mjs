@@ -1116,8 +1116,8 @@ async function main() {
     const custDash = await customer.req('/dashboard');
     const dashHtml = pageText(custDash);
     check('customer dashboard renders (200)', custDash.status === 200);
-    check('customer sidebar groups present (Quick Access/Browse/Sell)', dashHtml.includes('Quick Access') && dashHtml.includes('Browse') && dashHtml.includes('Sell'));
-    check('customer sidebar has all requested items', ['Dashboard', 'Transactions', 'My Orders', 'My Chats', 'My Vault / Wallet', 'Gift Cards', 'Redeem Gift Card', 'Settings', 'Wishlist', 'All Free Fire IDs'].every((t) => dashHtml.includes(t)));
+    check('customer sidebar groups present (Quick Access/Marketplace)', dashHtml.includes('Quick Access') && dashHtml.includes('Marketplace'));
+    check('customer sidebar has all requested items', ['Dashboard', 'Transactions', 'My Orders', 'My Chats', 'My Vault / Wallet', 'Add Funds', 'Withdraw Funds', 'Gift Cards', 'Redeem Gift Card', 'Settings', 'Wishlist', 'Buy Free Fire ID', 'Sell Free Fire ID', 'Diamond Top-Up', 'Support'].every((t) => dashHtml.includes(t)));
     check('no Disputes item (no working disputes implementation exists)', !dashHtml.includes('Disputes'));
     check('admin-only items hidden from the customer sidebar', !dashHtml.includes('Chat Inbox'));
     check('customer sidebar bottom shows the 4 official social links', ['tiktok.com/@adnandealer89', 'youtube.com/@adnansmm_pro', 'facebook.com/profile.php?id=61578850007226', 'instagram.com/elitehub6349'].every((u) => dashHtml.includes(u)));
@@ -1296,6 +1296,194 @@ async function main() {
     check('new minimum enforced on withdrawal creation (400)', wdBelowNewMin.status === 400);
     const restoreLimits = await admin.req('/api/admin/settings', { method: 'PUT', body: { min_withdrawal: 500, max_withdrawal: 100000 } });
     check('withdrawal limits restored to defaults', restoreLimits.status === 200);
+  }
+
+  console.log('\n== 16. Additional features: sidebar / gift card images / expiry / rewards / diamond top-up ==');
+  {
+    const pageText = (res) => new TextDecoder().decode(res.data);
+
+    // ---- A. Sidebar structure + wallet deep routes ----
+    const dashHtml = pageText(await customer.req('/dashboard'));
+    for (const label of ['Dashboard', 'My Vault / Wallet', 'Add Funds', 'Withdraw Funds', 'Gift Cards', 'Redeem Gift Card', 'Wishlist', 'My Orders', 'Transactions', 'My Chats', 'Settings']) {
+      check(`sidebar QUICK ACCESS has "${label}"`, dashHtml.includes(label));
+    }
+    for (const label of ['Buy Free Fire ID', 'Sell Free Fire ID', 'Diamond Top-Up', 'Support']) {
+      check(`sidebar MARKETPLACE has "${label}"`, dashHtml.includes(label));
+    }
+    check('sidebar has NO Disputes item (feature does not exist)', !dashHtml.includes('Disputes'));
+    const depositPage = await customer.req('/dashboard/wallet/deposit');
+    const depositHtml = pageText(depositPage);
+    check('Add Funds route renders with the deposit intro', depositPage.status === 200 && depositHtml.includes('Add Funds') && depositHtml.includes('ORIGINAL payment screenshot'));
+    const withdrawPage = await customer.req('/dashboard/wallet/withdraw');
+    const withdrawHtml = pageText(withdrawPage);
+    check('Withdraw Funds route renders with the payout intro', withdrawPage.status === 200 && withdrawHtml.includes('Withdraw Funds') && withdrawHtml.includes('held from your available balance'));
+    const topupGuest = await guest.req('/dashboard/topup');
+    check('guest /dashboard/topup redirects to login (307, new-build marker)', topupGuest.status === 307);
+    const topupPage = await customer.req('/dashboard/topup');
+    const topupHtml = pageText(topupPage);
+    // Packages persist across test runs, so accept either an empty catalog or
+    // the live order form — both prove the page renders correctly.
+    check('customer top-up page renders', topupPage.status === 200 && topupHtml.includes('Diamond Top-Up') && (topupHtml.includes('No diamond packages are available right now') || topupHtml.includes('Order a top-up')));
+
+    // ---- B. Gift card images (upload / replace / serve / delete) ----
+    // NOTE: uniquePng embeds random bytes per call — capture each buffer once
+    // and compare the served bytes against the captured original.
+    const pngA = uniquePng(12);
+    const pngB = uniquePng(13);
+    const imgCard = await admin.req('/api/admin/gift-cards', { method: 'POST', body: { name: `FF Reward Card ${suffix}`, description: 'Reward card with artwork', price: 2000, reward_value: 500 } });
+    check('admin creates a reward gift card (reward 500)', imgCard.status === 201, JSON.stringify(imgCard.data));
+    const imgCardId = imgCard.data.id;
+    const custImgUpload = await customer.req(`/api/admin/gift-cards/${imgCardId}/image`, { method: 'POST', form: (() => { const f = new FormData(); f.set('image', new Blob([uniquePng(11)], { type: 'image/png' }), 'art.png'); return f; })() });
+    check('customer cannot upload gift card images (403)', custImgUpload.status === 403);
+    const up1 = await admin.req(`/api/admin/gift-cards/${imgCardId}/image`, { method: 'POST', form: (() => { const f = new FormData(); f.set('image', new Blob([pngA], { type: 'image/png' }), 'art.png'); return f; })() });
+    check('admin uploads the card image (200)', up1.status === 200 && up1.data.ok === true, JSON.stringify(up1.data));
+    const served1 = await guest.req(`/api/gift-cards/${imgCardId}/image`);
+    check('card image served publicly with correct bytes + mime', served1.status === 200 && Buffer.from(served1.data).equals(pngA) && served1.res.headers.get('content-type') === 'image/png');
+    const adminCardsAfterImg = await admin.req('/api/admin/gift-cards');
+    const adminCardRow = adminCardsAfterImg.data.cards.find((c) => c.id === imgCardId);
+    check('admin inventory shows the image + configured reward', adminCardRow && adminCardRow.image_id !== null && adminCardRow.reward_value === 500, JSON.stringify(adminCardRow ?? {}));
+    const up2 = await admin.req(`/api/admin/gift-cards/${imgCardId}/image`, { method: 'POST', form: (() => { const f = new FormData(); f.set('image', new Blob([pngB], { type: 'image/png' }), 'art2.png'); return f; })() });
+    check('re-upload REPLACES the card image (no duplicate row)', up2.status === 200 && up2.data.imageId === up1.data.imageId, JSON.stringify(up2.data));
+    const served2 = await guest.req(`/api/gift-cards/${imgCardId}/image`);
+    check('served image reflects the replacement', Buffer.from(served2.data).equals(pngB));
+    const badImage = await admin.req(`/api/admin/gift-cards/${imgCardId}/image`, { method: 'POST', form: (() => { const f = new FormData(); f.set('image', new Blob([Buffer.from('not-an-image')], { type: 'image/png' }), 'fake.png'); return f; })() });
+    check('non-image upload rejected by magic-byte check (400)', badImage.status === 400);
+    const delImg = await admin.req(`/api/admin/gift-cards/${imgCardId}/image`, { method: 'DELETE' });
+    check('admin removes the card image (200)', delImg.status === 200);
+    const servedGone = await guest.req(`/api/gift-cards/${imgCardId}/image`);
+    check('removed image returns 404', servedGone.status === 404);
+
+    // ---- C. Code expiry ----
+    const expCard = await admin.req('/api/admin/gift-cards', { method: 'POST', body: { name: `FF Expiry Card ${suffix}`, description: 'Expiry checks', price: 800, reward_value: 0 } });
+    const expCardId = expCard.data.id;
+    const pastIso = new Date(Date.now() - 60_000).toISOString();
+    const futureIso = new Date(Date.now() + 86_400_000).toISOString();
+    const expCodes = await admin.req(`/api/admin/gift-cards/${expCardId}/codes`, { method: 'POST', body: { codes: `EXP-PAST-${suffix}\nEXP-LIVE-${suffix}`, expires_at: pastIso } });
+    check('admin loads an expired batch (200)', expCodes.status === 200, JSON.stringify(expCodes.data));
+    const liveBatch = await admin.req(`/api/admin/gift-cards/${expCardId}/codes`, { method: 'POST', body: { codes: `EXP-FRESH-${suffix}`, expires_at: futureIso } });
+    check('admin loads a future-expiry batch (200)', liveBatch.status === 200);
+    const expCatalog = await customer.req('/api/gift-cards');
+    const expRow = expCatalog.data.cards.find((c) => c.id === expCardId);
+    check('stock counts EXCLUDE expired codes (only 1 live)', expRow && expRow.available === 1, JSON.stringify(expRow ?? {}));
+    const redeemExpired = await customer.req('/api/gift-cards/redeem', { method: 'POST', body: { code: `EXP-PAST-${suffix}` } });
+    check('expired code redemption rejected (410 + honest message)', redeemExpired.status === 410 && redeemExpired.data.error.includes('expired'), JSON.stringify(redeemExpired.data));
+    const redeemDisabled0 = await customer.req('/api/gift-cards/redeem', { method: 'POST', body: { code: `EXP-FRESH-${suffix}` } });
+    check('valid future-expiry code redeems fine (reward 0 = no credit)', redeemDisabled0.status === 200 && redeemDisabled0.data.rewardCredited === 0, JSON.stringify(redeemDisabled0.data));
+
+    // ---- D. Reward crediting into the SAME wallet ledger ----
+    // Codes are stored UPPERCASE — compare with the normalized form.
+    const rewardCode = `RWD-${suffix}-A`.toUpperCase();
+    const rewardCodeB = `RWD-${suffix}-B`.toUpperCase();
+    const rewardCodeC = `RWD-${suffix}-C`.toUpperCase();
+    await admin.req(`/api/admin/gift-cards/${imgCardId}/codes`, { method: 'POST', body: { codes: `${rewardCode}\n${rewardCodeB}\n${rewardCodeC}` } });
+    const walletBefore = await customer.req('/api/wallet');
+    const balanceBefore = walletBefore.data.balance;
+    const redeemReward = await customer.req('/api/gift-cards/redeem', { method: 'POST', body: { code: rewardCode } });
+    check('reward redemption succeeds with credited amount', redeemReward.status === 200 && redeemReward.data.rewardCredited === 500, JSON.stringify(redeemReward.data));
+    const walletAfter = await customer.req('/api/wallet');
+    check('reward credited EXACTLY ONCE to the ledger balance', walletAfter.data.balance === balanceBefore + 500, `${balanceBefore} -> ${walletAfter.data.balance}`);
+    const rewardLedgerRow = walletAfter.data.transactions.find((t) => t.kind === 'gift_reward');
+    check('ledger shows the gift_reward entry with the code note', rewardLedgerRow && rewardLedgerRow.amount === 500 && rewardLedgerRow.note.includes(rewardCode), JSON.stringify(rewardLedgerRow ?? {}));
+    const redeemRewardDup = await customer.req('/api/gift-cards/redeem', { method: 'POST', body: { code: rewardCode } });
+    check('reward code cannot be redeemed twice (409)', redeemRewardDup.status === 409);
+    const walletAfterDup = await customer.req('/api/wallet');
+    check('no double credit after the duplicate attempt', walletAfterDup.data.balance === balanceBefore + 500);
+    // invalid manage call
+    const disableCode = await admin.req(`/api/admin/gift-cards/${imgCardId}/codes`, { method: 'PATCH', body: { codeId: null } });
+    check('code manage without a valid codeId rejected (400)', disableCode.status === 400);
+    // admin render: redemption records + expiry columns visible (the literal
+    // ampersand is HTML-escaped, so match the unescaped substring)
+    const adminGiftHtml2 = pageText(await admin.req('/dashboard/gift-cards'));
+    check('admin gift page renders with redemption records + expiry columns', adminGiftHtml2.includes('redemption records') && adminGiftHtml2.includes('Expires') && adminGiftHtml2.includes(rewardCode));
+    // disable / re-enable a live code through the manage API (id discovered
+    // from the data-code-id attribute next to the RWD-C row)
+    const cIdx = adminGiftHtml2.indexOf(rewardCodeC);
+    const idMatch = cIdx >= 0 ? adminGiftHtml2.slice(cIdx).match(/data-code-id="(\d+)"/) : null;
+    const rwdCId = idMatch ? Number(idMatch[1]) : null;
+    check('admin page exposes the code id for management', rwdCId !== null);
+    if (rwdCId) {
+      const disableC = await admin.req(`/api/admin/gift-cards/${imgCardId}/codes`, { method: 'PATCH', body: { codeId: rwdCId, action: 'disable' } });
+      check('admin disables a live code (200)', disableC.status === 200);
+      const redeemDisabled = await seller.req('/api/gift-cards/redeem', { method: 'POST', body: { code: rewardCodeC } });
+      check('disabled code cannot be redeemed (400)', redeemDisabled.status === 400, JSON.stringify(redeemDisabled.data));
+      const enableC = await admin.req(`/api/admin/gift-cards/${imgCardId}/codes`, { method: 'PATCH', body: { codeId: rwdCId, action: 'enable' } });
+      check('admin re-enables the code (200)', enableC.status === 200);
+      const redeemEnabled = await seller.req('/api/gift-cards/redeem', { method: 'POST', body: { code: rewardCodeC } });
+      check('re-enabled code redeems with the reward', redeemEnabled.status === 200 && redeemEnabled.data.rewardCredited === 500, JSON.stringify(redeemEnabled.data));
+      const redeemPermanent = await admin.req(`/api/admin/gift-cards/${imgCardId}/codes`, { method: 'PATCH', body: { codeId: rwdCId, action: 'disable' } });
+      check('redeemed codes are permanent records (400)', redeemPermanent.status === 400);
+    }
+    const manageMissing = await admin.req(`/api/admin/gift-cards/${expCardId}/codes`, { method: 'PATCH', body: { codeId: 999999999, action: 'disable' } });
+    check('managing a nonexistent code rejected (404)', manageMissing.status === 404);
+    const sellerWalletBefore = await seller.req('/api/wallet');
+    const sellerBalanceBefore = sellerWalletBefore.data.balance;
+    const redeemB = await seller.req('/api/gift-cards/redeem', { method: 'POST', body: { code: rewardCodeB } });
+    check('another customer redeems their own reward code', redeemB.status === 200 && redeemB.data.rewardCredited === 500);
+    const sellerWallet = await seller.req('/api/wallet');
+    // snapshot was taken AFTER the RWD-C redemption, so only RWD-B (+500) is new
+    check('seller wallet received their own reward credits', sellerWallet.data.balance === sellerBalanceBefore + 500, `${sellerBalanceBefore} -> ${sellerWallet.data.balance}`);
+    const redeemPage = await customer.req('/dashboard/redeem');
+    const redeemHtml = pageText(redeemPage);
+    check('my-redemptions history shows the redeemed code', redeemPage.status === 200 && redeemHtml.includes(rewardCode) && redeemHtml.includes('My redemptions'));
+
+    // ---- E. Diamond top-up lifecycle ----
+    const pkg = await admin.req('/api/admin/topup-packages', { method: 'POST', body: { name: '310 Diamonds Bundle', diamonds: 310, price: 250 } });
+    check('admin creates a diamond package', pkg.status === 201, JSON.stringify(pkg.data));
+    const pkgId = pkg.data.id;
+    const custPkgCreate = await customer.req('/api/admin/topup-packages', { method: 'POST', body: { name: 'Hack Pack', diamonds: 99999, price: 1 } });
+    check('customer cannot create packages (403)', custPkgCreate.status === 403);
+    const badUid = await customer.req('/api/topup-orders', { method: 'POST', body: { packageId: pkgId, ff_uid: 'abc123' } });
+    check('invalid Free Fire UID rejected (400)', badUid.status === 400);
+    // guaranteed-insufficient package (price above any realistic balance)
+    const pkgExpensive = await admin.req('/api/admin/topup-packages', { method: 'POST', body: { name: 'Mega Bundle', diamonds: 1000000, price: 5000000 } });
+    const insufficient = await customer.req('/api/topup-orders', { method: 'POST', body: { packageId: pkgExpensive.data.id, ff_uid: '123456789' } });
+    check('order with insufficient balance rejected (400, honest message)', insufficient.status === 400 && insufficient.data.error.includes('Insufficient'), JSON.stringify(insufficient.data));
+    const me = await customer.req('/api/auth/me');
+    const adjust = await admin.req('/api/admin/wallet/adjust', { method: 'POST', body: { userId: me.data.user.id, amount: 1000, note: 'E2E top-up test funding' } });
+    check('admin credits the wallet for the top-up test (200)', adjust.status === 200 && adjust.data.ok === true, JSON.stringify(adjust.data));
+    const custWalletFunded = await customer.req('/api/wallet');
+    const fundedBalance = custWalletFunded.data.balance;
+    const order1 = await customer.req('/api/topup-orders', { method: 'POST', body: { packageId: pkgId, ff_uid: '123456789', note: 'Please deliver fast' } });
+    check('top-up order placed and paid from wallet (200)', order1.status === 200 && order1.data.status === 'pending', JSON.stringify(order1.data));
+    check('wallet debited exactly the package price', order1.data.newBalance === fundedBalance - 250, `${fundedBalance} -> ${order1.data.newBalance}`);
+    check('WhatsApp alert honestly recorded (skipped_unconfigured without credentials)', order1.data.whatsappNotification === 'skipped_unconfigured');
+    const walletAfterOrder = await customer.req('/api/wallet');
+    const orderLedgerRow = walletAfterOrder.data.transactions.find((t) => t.kind === 'topup_order');
+    check('ledger shows the topup_order debit with the order code', orderLedgerRow && orderLedgerRow.amount === -250 && orderLedgerRow.note.includes(order1.data.requestCode), JSON.stringify(orderLedgerRow ?? {}));
+    const custThread2 = await customer.req('/api/chat/messages');
+    check('admin chat thread received the topup_order notification', custThread2.data.messages.some((m) => m.kind === 'topup_order' && m.body.includes(order1.data.requestCode)));
+    const adminTopupPage = await admin.req('/dashboard/topup');
+    const adminTopupHtml = pageText(adminTopupPage);
+    check('admin top-up dashboard shows the order + FF UID', adminTopupPage.status === 200 && adminTopupHtml.includes(order1.data.requestCode) && adminTopupHtml.includes('123456789'));
+    const custDecide = await customer.req(`/api/topup-orders/${order1.data.id}`, { method: 'PATCH', body: { action: 'complete' } });
+    check('customer cannot fulfil orders (403)', custDecide.status === 403);
+    const custOrdersSelf = await customer.req('/api/topup-orders');
+    check('customer sees only their own orders', custOrdersSelf.status === 200 && custOrdersSelf.data.orders.every((o) => o.requestCode.startsWith('TOP-')));
+    const complete1 = await admin.req(`/api/topup-orders/${order1.data.id}`, { method: 'PATCH', body: { action: 'complete', note: 'Delivered in-game' } });
+    check('admin marks the order completed', complete1.status === 200, JSON.stringify(complete1.data));
+    const complete1Again = await admin.req(`/api/topup-orders/${order1.data.id}`, { method: 'PATCH', body: { action: 'complete' } });
+    check('a decided order cannot be decided again (409)', complete1Again.status === 409);
+    const walletAfterComplete = await customer.req('/api/wallet');
+    check('completion does not move money again (idempotent)', walletAfterComplete.data.balance === fundedBalance - 250);
+    const order2 = await customer.req('/api/topup-orders', { method: 'POST', body: { packageId: pkgId, ff_uid: '123456789' } });
+    check('second order placed (pending)', order2.status === 200);
+    const reject1 = await admin.req(`/api/topup-orders/${order2.data.id}`, { method: 'PATCH', body: { action: 'reject', note: 'UID not reachable' } });
+    check('admin rejects and the wallet is refunded', reject1.status === 200 && reject1.data.refunded === 250 && reject1.data.newBalance === fundedBalance - 250, JSON.stringify(reject1.data));
+    const walletAfterRefund = await customer.req('/api/wallet');
+    const refundRow = walletAfterRefund.data.transactions.find((t) => t.kind === 'topup_order_refund');
+    check('ledger shows the topup_order_refund credit', refundRow && refundRow.amount === 250, JSON.stringify(refundRow ?? {}));
+    const reject1Again = await admin.req(`/api/topup-orders/${order2.data.id}`, { method: 'PATCH', body: { action: 'reject' } });
+    check('rejected order cannot be refunded twice (409)', reject1Again.status === 409);
+    check('final balance restored exactly after reject+refund', walletAfterRefund.data.balance === fundedBalance - 250);
+    // inactive package cannot be ordered
+    const pkg2 = await admin.req('/api/admin/topup-packages', { method: 'POST', body: { name: 'Hidden Pack', diamonds: 50, price: 80 } });
+    await admin.req(`/api/admin/topup-packages/${pkg2.data.id}`, { method: 'PATCH', body: { active: false } });
+    const orderInactive = await customer.req('/api/topup-orders', { method: 'POST', body: { packageId: pkg2.data.id, ff_uid: '123456789' } });
+    check('inactive package cannot be ordered (400)', orderInactive.status === 400, JSON.stringify(orderInactive.data));
+    const missingOrder = await admin.req('/api/topup-orders/999999999', { method: 'PATCH', body: { action: 'complete' } });
+    check('fulfilling a nonexistent order rejected (404)', missingOrder.status === 404);
+    const adminNav = pageText(await admin.req('/dashboard'));
+    check('admin sidebar has the Diamond Top-Ups section', adminNav.includes('Diamond Top-Ups'));
   }
 
   console.log('\n=========================================');

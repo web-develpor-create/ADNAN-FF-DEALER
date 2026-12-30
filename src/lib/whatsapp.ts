@@ -43,7 +43,10 @@ type OutboxKind =
   | 'deposit_rejected'
   | 'withdrawal_approved'
   | 'withdrawal_rejected'
-  | 'withdrawal_paid';
+  | 'withdrawal_paid'
+  | 'topup_order'
+  | 'topup_order_completed'
+  | 'topup_order_rejected';
 
 /**
  * Send a plain-text WhatsApp message to the configured admin number and
@@ -52,7 +55,7 @@ type OutboxKind =
  */
 export async function sendAdminWhatsApp(
   kind: OutboxKind,
-  entityType: 'wallet_topup' | 'wallet_withdrawal',
+  entityType: 'wallet_topup' | 'wallet_withdrawal' | 'topup_order',
   entityId: number,
   body: string
 ): Promise<WhatsAppSendResult> {
@@ -224,6 +227,36 @@ export function buildWithdrawalPaidMessage(requestCode: string, amount: number, 
     '',
     'The wallet ledger and the customer record are updated.'
   ].join('\n');
+}
+
+export function buildTopupOrderMessage(opts: {
+  requestCode: string;
+  customerName: string;
+  customerId: number;
+  packageName: string;
+  diamonds: number;
+  amount: number;
+  ffUid: string;
+  note: string;
+  submittedAt: string;
+  reviewUrl: string;
+}): string {
+  return [
+    'NEW DIAMOND TOP-UP ORDER',
+    '',
+    `Order ID: ${opts.requestCode}`,
+    `Customer Name: ${opts.customerName}`,
+    `Customer ID: ${opts.customerId}`,
+    `Package: ${opts.packageName} — ${opts.diamonds.toLocaleString('en-PK')} diamonds`,
+    `Amount Paid: PKR ${opts.amount.toLocaleString('en-PK')} (from wallet balance)`,
+    `Free Fire UID: ${opts.ffUid}`,
+    opts.note ? `Customer Note: ${opts.note}` : null,
+    `Submission Time: ${opts.submittedAt}`,
+    '',
+    `Fulfil in dashboard: ${opts.reviewUrl}`
+  ]
+    .filter((line): line is string => line !== null)
+    .join('\n');
 }
 
 /* ------------------------------------------------------------------ */

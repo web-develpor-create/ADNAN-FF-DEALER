@@ -72,7 +72,7 @@ export async function pickAdminSenderId(): Promise<number | null> {
 /* customer's unread badge or the admin's inbox counters.              */
 /* ------------------------------------------------------------------ */
 
-export type ChatNotificationKind = 'sell_request' | 'buy_request' | 'wallet_topup' | 'wallet_withdrawal';
+export type ChatNotificationKind = 'sell_request' | 'buy_request' | 'wallet_topup' | 'wallet_withdrawal' | 'topup_order';
 
 /** Any query runner with a pg-compatible query(): the pool client or an open transaction. */
 type QueryFn = Pick<PoolClient, 'query'>;
@@ -164,12 +164,41 @@ export function buildWithdrawalNotificationBody(
   ].join('\n');
 }
 
+export function buildTopupOrderNotificationBody(
+  customer: { id: number; username: string },
+  order: {
+    requestCode: string;
+    packageName: string;
+    diamonds: number;
+    price: number;
+    ffUid: string;
+    note: string;
+  }
+): string {
+  return [
+    'NEW DIAMOND TOP-UP ORDER!',
+    '',
+    `Order ID: ${order.requestCode}`,
+    `Customer Name: ${customer.username}`,
+    `Customer ID: ${customer.id}`,
+    `Package: ${order.packageName} — ${order.diamonds.toLocaleString('en-PK')} diamonds`,
+    `Amount Paid: PKR ${order.price.toLocaleString('en-PK')} (from wallet balance)`,
+    `Free Fire UID: ${order.ffUid}`,
+    order.note ? `Customer Note: ${order.note}` : null,
+    '',
+    'Top up the diamonds on the UID above, then mark the order COMPLETED',
+    'in Dashboard > Diamond Top-Ups. Rejecting refunds the customer automatically.'
+  ]
+    .filter((line): line is string => line !== null)
+    .join('\n');
+}
+
 /**
  * Insert an automated admin notification into a customer's thread.
  * listingId may be null for non-listing notifications (e.g. wallet top-up
- * requests) — those rows fall outside the partial unique index, so every
- * request produces its own notification and dedupe is guaranteed by the
- * one-request-one-insert API flow itself.
+ * requests and diamond top-up orders) — those rows fall outside the partial
+ * unique index, so every request produces its own notification and dedupe
+ * is guaranteed by the one-request-one-insert API flow itself.
  * Returns true when inserted, false when it already existed (duplicate
  * suppressed by the unique index). Safe inside a transaction.
  */

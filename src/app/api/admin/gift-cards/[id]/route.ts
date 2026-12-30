@@ -25,16 +25,17 @@ export async function PATCH(req: Request, ctx: Ctx) {
     if (!raw) return jsonError('Invalid request body', 400);
     const parsed = giftCardUpdateSchema.safeParse(raw);
     if (!parsed.success) return jsonError(firstZodError(parsed.error), 400);
-    const { active, name, description, price } = parsed.data;
+    const { active, name, description, price, reward_value } = parsed.data;
 
     const updated = await query<{ id: number }>(
       `UPDATE gift_cards SET
          active = COALESCE($1, active),
          name = COALESCE($2, name),
          description = COALESCE($3, description),
-         price = COALESCE($4, price)
-       WHERE id = $5 RETURNING id`,
-      [active ?? null, name ?? null, description ?? null, price ?? null, Number(id)]
+         price = COALESCE($4, price),
+         reward_value = COALESCE($5, reward_value)
+       WHERE id = $6 RETURNING id`,
+      [active ?? null, name ?? null, description ?? null, price ?? null, reward_value ?? null, Number(id)]
     );
     if (updated.rows.length === 0) return jsonError('Gift card not found', 404);
     return jsonOk({ message: 'Gift card updated' });

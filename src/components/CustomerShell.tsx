@@ -7,30 +7,33 @@ import SocialLinks from './SocialLinks';
 
 /**
  * Customer dashboard shell — GamerCave-style left sidebar.
- * QUICK ACCESS shows only features that genuinely exist in this app
- * (no Disputes item — no disputes implementation exists).
- * "My Chats" opens the existing customer↔admin live chat (/chat).
- * "Sell Your ID" reuses the existing Sell flow (/sell).
+ *
+ * QUICK ACCESS lists every signed-in feature that genuinely exists (Add
+ * Funds / Withdraw Funds open dedicated routes of the SAME wallet; no
+ * Disputes item — no disputes implementation exists in this app).
+ * MARKETPLACE links the real commerce surfaces: buy/sell listings (the
+ * existing Sell page), the working Diamond Top-Up service and Support
+ * (the existing live chat).
  */
 const QUICK_ACCESS = [
   { href: '/dashboard', label: 'Dashboard', icon: 'M3 12 12 3l9 9M5 10v10h14V10' },
-  { href: '/dashboard/transactions', label: 'Transactions', icon: 'M3 7h18M3 12h18M3 17h10M16 15l3 3-3 3' },
-  { href: '/dashboard/orders', label: 'My Orders', icon: 'M6 2 4 6v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6l-2-4H6ZM4 6h16M16 10a4 4 0 0 1-8 0' },
-  { href: '/chat', label: 'My Chats', badge: true, icon: 'M21 12a8 8 0 1 0-3.5 6.6L21 21l-1.2-3.4A7.97 7.97 0 0 0 21 12Z' },
   { href: '/dashboard/wallet', label: 'My Vault / Wallet', icon: 'M3 7h18a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Zm0 4h18M16 15h2' },
+  { href: '/dashboard/wallet/deposit', label: 'Add Funds', icon: 'M12 5v14M5 12h14' },
+  { href: '/dashboard/wallet/withdraw', label: 'Withdraw Funds', icon: 'M12 19V5M5 12l7 7 7-7' },
   { href: '/dashboard/gift-cards', label: 'Gift Cards', icon: 'M4 10h16v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V10Zm-1-4h18v4H3V6Zm9 0v14M12 6c-2 0-4-1-4-2.5S10 1 12 3c2-2 4-1 4 .5S14 6 12 6Z' },
   { href: '/dashboard/redeem', label: 'Redeem Gift Card', icon: 'M20 12v9H4v-9M2 7h20v5H2V7Zm10 5v9M12 7c-2 0-4-1-4-2.5S10 2 12 4c2-2 4-1 4 .5S14 7 12 7Z' },
   { href: '/dashboard/wishlist', label: 'Wishlist', icon: 'M12 21s-8-4.6-10-9.5C.7 8 2.6 4.5 6.2 4.5c2.3 0 4.2 1.3 5.8 3.3 1.6-2 3.5-3.3 5.8-3.3 3.6 0 5.5 3.5 4.2 7-2 4.9-10 9.5-10 9.5Z' },
+  { href: '/dashboard/orders', label: 'My Orders', icon: 'M6 2 4 6v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6l-2-4H6ZM4 6h16M16 10a4 4 0 0 1-8 0' },
+  { href: '/dashboard/transactions', label: 'Transactions', icon: 'M3 7h18M3 12h18M3 17h10M16 15l3 3-3 3' },
+  { href: '/chat', label: 'My Chats', badge: true, icon: 'M21 12a8 8 0 1 0-3.5 6.6L21 21l-1.2-3.4A7.97 7.97 0 0 0 21 12Z' },
   { href: '/dashboard/account', label: 'Settings', icon: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm7.4-3a7.4 7.4 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7.5 7.5 0 0 0-2-1.2L14.5 2h-5l-.4 2.6a7.5 7.5 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7.4 7.4 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7.5 7.5 0 0 0 2 1.2l.4 2.6h5l.4-2.6a7.5 7.5 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2Z' }
 ];
 
-const BROWSE = [
-  { href: '/listings', label: 'All Free Fire IDs', icon: 'M4 6h16M4 12h16M4 18h10' },
-  { href: '/listings', label: 'Categories', icon: 'M3 3h7v7H3V3Zm11 0h7v7h-7V3ZM3 14h7v7H3v-7Zm11 0h7v7h-7v-7Z' }
-];
-
-const SELL = [
-  { href: '/sell', label: 'Sell Your ID', icon: 'M12 16V8m0 0 3 3m-3-3-3 3M4 20h16a1 1 0 0 0 1-1V5a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1Z' }
+const MARKETPLACE = [
+  { href: '/listings?type=sell', label: 'Buy Free Fire ID', icon: 'M3 3h7v7H3V3Zm11 0h7v7h-7V3ZM3 14h7v7H3v-7Zm11 0h7v7h-7v-7Z' },
+  { href: '/sell', label: 'Sell Free Fire ID', icon: 'M12 16V8m0 0 3 3m-3-3-3 3M4 20h16a1 1 0 0 0 1-1V5a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1Z' },
+  { href: '/dashboard/topup', label: 'Diamond Top-Up', icon: 'M13 2 3 14h7l-1 8 10-12h-7l1-8Z' },
+  { href: '/chat', label: 'Support', icon: 'M12 3a9 9 0 0 0-9 9v5a2 2 0 0 0 2 2h2v-7H5v-.2A7 7 0 0 1 19 12v.2h-2v7h2a2 2 0 0 0 2-2v-5a9 9 0 0 0-9-9Z' }
 ];
 
 export default function CustomerShell({
@@ -70,8 +73,13 @@ export default function CustomerShell({
     router.refresh();
   }
 
-  const isActive = (href: string) =>
-    href === '/dashboard' ? pathname === href : pathname.startsWith(href);
+  // Marketplace links are path-based (query params are not part of pathname):
+  // "/listings?type=sell" highlights whenever the customer is browsing listings.
+  const isActive = (href: string) => {
+    const base = href.split('?')[0];
+    if (base === '/dashboard' || base === '/chat') return pathname === base;
+    return pathname.startsWith(base);
+  };
 
   const NavLink = ({
     item,
@@ -131,15 +139,9 @@ export default function CustomerShell({
                 <NavLink key={item.label} item={item} />
               ))}
             </div>
-            <SectionLabel>Browse</SectionLabel>
+            <SectionLabel>Marketplace</SectionLabel>
             <div className="flex flex-col gap-0.5">
-              {BROWSE.map((item) => (
-                <NavLink key={item.label} item={item} />
-              ))}
-            </div>
-            <SectionLabel>Sell</SectionLabel>
-            <div className="flex flex-col gap-0.5">
-              {SELL.map((item) => (
+              {MARKETPLACE.map((item) => (
                 <NavLink key={item.label} item={item} />
               ))}
             </div>
@@ -189,15 +191,9 @@ export default function CustomerShell({
                 <NavLink key={item.label} item={item} onNavigate={() => setMenuOpen(false)} />
               ))}
             </div>
-            <p className="px-3 pb-1 pt-3 text-[10px] font-black uppercase tracking-widest text-slate-400">Browse</p>
+            <p className="px-3 pb-1 pt-3 text-[10px] font-black uppercase tracking-widest text-slate-400">Marketplace</p>
             <div className="grid grid-cols-1 gap-1 sm:grid-cols-2">
-              {BROWSE.map((item) => (
-                <NavLink key={item.label} item={item} onNavigate={() => setMenuOpen(false)} />
-              ))}
-            </div>
-            <p className="px-3 pb-1 pt-3 text-[10px] font-black uppercase tracking-widest text-slate-400">Sell</p>
-            <div className="grid grid-cols-1 gap-1 sm:grid-cols-2">
-              {SELL.map((item) => (
+              {MARKETPLACE.map((item) => (
                 <NavLink key={item.label} item={item} onNavigate={() => setMenuOpen(false)} />
               ))}
             </div>

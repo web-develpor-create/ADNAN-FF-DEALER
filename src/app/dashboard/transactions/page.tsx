@@ -11,7 +11,10 @@ const KIND_META: Record<string, string> = {
   topup: 'Deposit (approved)',
   withdrawal: 'Withdrawal (paid out)',
   admin_credit: 'Admin credit',
-  admin_debit: 'Admin debit'
+  admin_debit: 'Admin debit',
+  gift_reward: 'Gift card reward',
+  topup_order: 'Diamond top-up (paid)',
+  topup_order_refund: 'Diamond top-up refund'
 };
 
 /**

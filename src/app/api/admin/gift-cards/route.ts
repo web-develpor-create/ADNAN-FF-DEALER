@@ -20,16 +20,19 @@ export async function GET() {
       name: string;
       description: string;
       price: number;
+      reward_value: number;
       active: boolean;
       created_at: Date;
       available: number;
       redeemed: number;
       disabled: number;
+      image_id: number | null;
     }>(
-      `SELECT g.id, g.name, g.description, g.price, g.active, g.created_at,
-              COUNT(c.id) FILTER (WHERE c.status = 'available')::int AS available,
+      `SELECT g.id, g.name, g.description, g.price, g.reward_value, g.active, g.created_at,
+              COUNT(c.id) FILTER (WHERE c.status = 'available' AND (c.expires_at IS NULL OR c.expires_at > NOW()))::int AS available,
               COUNT(c.id) FILTER (WHERE c.status = 'redeemed')::int AS redeemed,
-              COUNT(c.id) FILTER (WHERE c.status = 'disabled')::int AS disabled
+              COUNT(c.id) FILTER (WHERE c.status = 'disabled')::int AS disabled,
+              (SELECT gi.id FROM gift_card_images gi WHERE gi.card_id = g.id) AS image_id
        FROM gift_cards g
        LEFT JOIN gift_card_codes c ON c.card_id = g.id
        GROUP BY g.id ORDER BY g.created_at DESC LIMIT 100`
@@ -50,12 +53,12 @@ export async function POST(req: Request) {
     if (!raw) return jsonError('Invalid request body', 400);
     const parsed = giftCardCreateSchema.safeParse(raw);
     if (!parsed.success) return jsonError(firstZodError(parsed.error), 400);
-    const { name, description, price } = parsed.data;
+    const { name, description, price, reward_value } = parsed.data;
 
     const created = await query<{ id: number }>(
-      `INSERT INTO gift_cards (name, description, price, created_by)
-       VALUES ($1, $2, $3, $4) RETURNING id`,
-      [name, description || '', price, admin.id]
+      `INSERT INTO gift_cards (name, description, price, reward_value, created_by)
+       VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+      [name, description || '', price, reward_value ?? 0, admin.id]
     );
     return jsonOk({ id: created.rows[0].id, message: 'Gift card created' }, 201);
   } catch (error) {

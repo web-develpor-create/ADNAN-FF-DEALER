@@ -29,7 +29,14 @@ export function walletUserLock(tx: PoolClient, userId: number): Promise<void> {
   return tx.query('SELECT pg_advisory_xact_lock($1, $2)', [WALLET_LOCK_NS, userId]).then(() => undefined);
 }
 
-export type WalletLedgerKind = 'topup' | 'admin_credit' | 'admin_debit' | 'withdrawal';
+export type WalletLedgerKind =
+  | 'topup'
+  | 'admin_credit'
+  | 'admin_debit'
+  | 'withdrawal'
+  | 'gift_reward'
+  | 'topup_order'
+  | 'topup_order_refund';
 
 export interface WalletSummary {
   /** Ledger balance (verified credits - debits). */
@@ -143,8 +150,8 @@ export async function creditDepositOnce(
 
 const REQUEST_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no confusing chars
 
-/** Public request code like DEP-7K2M9QXW / WD-7K2M9QXW (crypto-random). */
-export function generateRequestCode(prefix: 'DEP' | 'WD'): string {
+/** Public request code like DEP-7K2M9QXW / WD-7K2M9QXW / TOP-7K2M9QXW (crypto-random). */
+export function generateRequestCode(prefix: 'DEP' | 'WD' | 'TOP'): string {
   const bytes = crypto.randomBytes(8);
   let code = '';
   for (let i = 0; i < 8; i++) code += REQUEST_ALPHABET[bytes[i] % REQUEST_ALPHABET.length];

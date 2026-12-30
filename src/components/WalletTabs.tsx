@@ -7,20 +7,24 @@ import WithdrawForm from './WithdrawForm';
 /**
  * Tabbed wallet actions: Add Funds (deposit with evidence + AI pre-check)
  * and Withdraw Funds (held payout request). Client-side tabs only — all
- * validation and money movement is server-side.
+ * validation and money movement is server-side. `initialTab` lets the
+ * /dashboard/wallet/deposit and /dashboard/wallet/withdraw routes open the
+ * matching tab directly.
  */
 export default function WalletTabs({
   methods,
   accountHolderName,
   limits,
-  available
+  available,
+  initialTab = 'deposit'
 }: {
   methods: PayMethod[];
   accountHolderName: string;
   limits: { min: number; max: number };
   available: number;
+  initialTab?: 'deposit' | 'withdraw';
 }) {
-  const [tab, setTab] = useState<'deposit' | 'withdraw'>('deposit');
+  const [tab, setTab] = useState<'deposit' | 'withdraw'>(initialTab);
 
   return (
     <div className="rounded-2xl border border-line bg-surface p-5 shadow-card">

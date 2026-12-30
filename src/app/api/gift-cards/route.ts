@@ -21,15 +21,24 @@ export async function GET() {
       name: string;
       description: string;
       price: number;
+      reward_value: number;
+      has_image: boolean;
       available: number;
     }>(
-      `SELECT g.id, g.name, g.description, g.price,
-              COUNT(c.id) FILTER (WHERE c.status = 'available')::int AS available
+      `SELECT g.id, g.name, g.description, g.price, g.reward_value,
+              EXISTS (SELECT 1 FROM gift_card_images gi WHERE gi.card_id = g.id) AS has_image,
+              COUNT(c.id) FILTER (
+                WHERE c.status = 'available'
+                  AND (c.expires_at IS NULL OR c.expires_at > NOW())
+              )::int AS available
        FROM gift_cards g
        LEFT JOIN gift_card_codes c ON c.card_id = g.id
        WHERE g.active = TRUE
        GROUP BY g.id
-       HAVING COUNT(c.id) FILTER (WHERE c.status = 'available') > 0
+       HAVING COUNT(c.id) FILTER (
+                WHERE c.status = 'available'
+                  AND (c.expires_at IS NULL OR c.expires_at > NOW())
+              ) > 0
        ORDER BY g.created_at DESC LIMIT 100`
     );
 

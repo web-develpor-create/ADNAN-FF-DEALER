@@ -236,14 +236,23 @@ export const giftCardCreateSchema = z.object({
     .number({ message: 'Price is required' })
     .int('Price must be a whole number of PKR')
     .min(0, 'Price cannot be negative')
-    .max(5_000_000, 'Price cannot exceed PKR 5,000,000')
+    .max(5_000_000, 'Price cannot exceed PKR 5,000,000'),
+  // Configured reward: PKR credited to the customer's wallet when a code of
+  // this card is redeemed (0 = the value is the code itself).
+  reward_value: z.coerce
+    .number()
+    .int('Reward must be a whole number of PKR')
+    .min(0, 'Reward cannot be negative')
+    .max(5_000_000, 'Reward cannot exceed PKR 5,000,000')
+    .optional()
 });
 
 export const giftCardUpdateSchema = z.object({
   active: z.boolean().optional(),
   name: z.string().trim().min(3).max(80).optional(),
   description: z.string().trim().max(500).optional().or(z.literal('')),
-  price: z.coerce.number().int().min(0).max(5_000_000).optional()
+  price: z.coerce.number().int().min(0).max(5_000_000).optional(),
+  reward_value: z.coerce.number().int().min(0).max(5_000_000).optional()
 });
 
 export const giftCardCodesSchema = z.object({
@@ -251,11 +260,71 @@ export const giftCardCodesSchema = z.object({
     .string()
     .trim()
     .min(3, 'Paste at least one code')
-    .max(20_000, 'Too many codes at once (max ~1000 lines)')
+    .max(20_000, 'Too many codes at once (max ~1000 lines)'),
+  // Optional expiry applied to the whole batch. Sent as a datetime-local
+  // string (YYYY-MM-DDTHH:mm) or ISO string; empty/absent = never expires.
+  expires_at: z
+    .string()
+    .trim()
+    .max(40)
+    .refine(
+      (v) => v === '' || !Number.isNaN(Date.parse(v)),
+      'Enter a valid expiry date/time'
+    )
+    .optional()
+    .or(z.literal(''))
+});
+
+// Admin code management: enable/disable an individual code. Redeemed codes
+// are immutable — their record can never be altered.
+export const giftCardCodeManageSchema = z.object({
+  codeId: z.coerce.number().int().positive('Select a code'),
+  action: z.enum(['disable', 'enable'], { message: 'Action must be disable or enable' })
 });
 
 export const giftRedeemSchema = z.object({
   code: z.string().trim().min(3, 'Enter a gift card code').max(120)
+});
+
+/* ---------------- Diamond top-up ---------------- */
+
+export const diamondPackageCreateSchema = z.object({
+  name: z.string().trim().min(3, 'Package name must be at least 3 characters').max(80),
+  diamonds: z.coerce
+    .number({ message: 'Diamond amount is required' })
+    .int('Diamonds must be a whole number')
+    .min(1, 'Diamonds must be at least 1')
+    .max(10_000_000, 'Diamonds is too large'),
+  price: z.coerce
+    .number({ message: 'Price is required' })
+    .int('Price must be a whole number of PKR')
+    .min(1, 'Price must be at least PKR 1')
+    .max(5_000_000, 'Price cannot exceed PKR 5,000,000'),
+  sort_order: z.coerce.number().int().min(0).max(9999).optional()
+});
+
+export const diamondPackageUpdateSchema = z.object({
+  name: z.string().trim().min(3).max(80).optional(),
+  diamonds: z.coerce.number().int().min(1).max(10_000_000).optional(),
+  price: z.coerce.number().int().min(1).max(5_000_000).optional(),
+  active: z.boolean().optional(),
+  sort_order: z.coerce.number().int().min(0).max(9999).optional()
+});
+
+// Free Fire UIDs are numeric (typically 8-12 digits).
+export const topupOrderCreateSchema = z.object({
+  packageId: z.coerce.number().int().positive('Select a diamond package'),
+  ff_uid: z
+    .string()
+    .trim()
+    .regex(/^\d{6,12}$/, 'Enter the Free Fire account UID (6-12 digits)')
+    .max(12),
+  note: z.string().trim().max(200, 'Note is too long').optional().or(z.literal(''))
+});
+
+export const topupDecisionSchema = z.object({
+  action: z.enum(['complete', 'reject'], { message: 'Action must be complete or reject' }),
+  note: z.string().trim().max(300).optional().or(z.literal(''))
 });
 
 /* ---------------- Account ---------------- */

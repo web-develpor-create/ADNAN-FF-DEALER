@@ -10,9 +10,13 @@ export default function RedeemForm() {
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [success, setSuccess] = useState<{ name: string; description: string; price: number } | null>(
-    null
-  );
+  const [success, setSuccess] = useState<{
+    name: string;
+    description: string;
+    price: number;
+    rewardCredited: number;
+    newBalance: number | null;
+  } | null>(null);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -70,9 +74,18 @@ export default function RedeemForm() {
             {success.description && (
               <p className="mt-0.5 text-xs text-slate-500">{success.description}</p>
             )}
-            <p className="mt-2 text-xs text-slate-400">
-              This code has been marked as used and recorded in the redemption history.
-            </p>
+            {success.rewardCredited > 0 ? (
+              <p className="mt-2 rounded-lg bg-emerald-500/15 px-3 py-2 text-xs font-bold text-emerald-700">
+                Reward credited: PKR {success.rewardCredited.toLocaleString('en-PK')}
+                {success.newBalance !== null
+                  ? ` — wallet balance now PKR ${success.newBalance.toLocaleString('en-PK')}`
+                  : ''}
+              </p>
+            ) : (
+              <p className="mt-2 text-xs text-slate-400">
+                This code has been marked as used and recorded in the redemption history.
+              </p>
+            )}
           </div>
         )}
         <button
