@@ -372,10 +372,12 @@ CREATE TABLE IF NOT EXISTS wallet_withdrawals (
 CREATE INDEX IF NOT EXISTS idx_withdrawals_status ON wallet_withdrawals (status, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_withdrawals_user ON wallet_withdrawals (user_id, created_at DESC);
 
--- ---------- LEDGER: withdrawal kind + double-credit protection ----------
-ALTER TABLE wallet_transactions DROP CONSTRAINT IF EXISTS wallet_transactions_kind_check;
-ALTER TABLE wallet_transactions ADD CONSTRAINT wallet_transactions_kind_check
-  CHECK (kind IN ('topup', 'admin_credit', 'admin_debit', 'withdrawal'));
+-- ---------- LEDGER: double-credit protection ----------
+-- NOTE: the wallet_transactions kind vocabulary is widened once, at the END
+-- of this file (gift_reward / topup_order / topup_order_refund included).
+-- Never re-add a NARROWER kind constraint mid-file: on a populated database
+-- that would reject rows written by the app with the newer kinds and fail
+-- this idempotent migration (it runs at the start of every Netlify build).
 -- DB-level idempotency for deposit credits: at most ONE ledger row per topup.
 CREATE UNIQUE INDEX IF NOT EXISTS uq_wallet_tx_topup_credit
   ON wallet_transactions (topup_id) WHERE topup_id IS NOT NULL AND kind = 'topup';
