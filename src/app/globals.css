@@ -6,15 +6,60 @@
    ADNAN FF DEALER — premium multi-theme design system
    Tokens are RGB triplets consumed by tailwind.config.ts. Switching the
    data-theme attribute on <html> retints the whole app instantly.
+
+   DEFAULT = "luxury-light": a clean professional light interface (soft
+   light-grey canvas, white cards, professional blue accent). The four dark
+   themes (midnight / purple / cyber / gold) remain available in the theme
+   switcher and opt into the richer neon component styling below.
    ========================================================================== */
 
 :root,
+html[data-theme='luxury-light'] {
+  color-scheme: light;
+  /* neutral scale — cool professional grey (drives every slate-* utility) */
+  --n-50: 248 250 253;   /* hover wells */
+  --n-100: 241 245 249;  /* chips, soft fills */
+  --n-200: 226 232 240;  /* soft borders */
+  --n-300: 203 213 225;
+  --n-400: 148 163 184;  /* muted text */
+  --n-500: 100 116 139;  /* secondary text */
+  --n-600: 71 85 105;
+  --n-700: 51 65 85;     /* body text */
+  --n-800: 30 41 59;
+  --n-900: 15 23 42;     /* headings */
+  --n-950: 2 6 23;
+  /* surfaces — soft light-grey canvas, clean white cards */
+  --canvas: 244 246 250;     /* page background */
+  --canvas-2: 238 242 248;   /* wells, inputs, code */
+  --surface: 255 255 255;    /* cards */
+  --surface-2: 249 251 254;  /* raised cards, hover */
+  --line: 228 233 241;       /* default border */
+  --line-strong: 203 213 225;
+  /* accent — professional blue */
+  --accent: 37 99 235;
+  --accent-strong: 29 78 216;
+  --accent-bright: 37 99 235;
+  --accent-soft: 219 234 254;      /* brand-50/100 role: tinted bg */
+  --accent-soft-2: 191 219 254;
+  --accent-on: 255 255 255;        /* text on accent bg */
+  --accent-on-soft: 30 64 175;     /* brand-200 role: soft text on tinted bg */
+  /* secondary glow pair — blue + cyan, kept subtle on light */
+  --glow-1: 37 99 235;
+  --glow-2: 6 182 212;
+  --hero-overlay: 244 246 250;
+  --ring: 59 130 246;
+  --shadow-tint: 71 85 105;        /* slate-tinted soft shadows */
+}
+
+/* ---------------------------------------------------------------------------
+   Alternate themes (unchanged dark looks, selectable in the switcher)
+   --------------------------------------------------------------------------- */
+
 html[data-theme='midnight'] {
   color-scheme: dark;
-  /* neutral scale — navy-tinted slate (drives every slate-* utility) */
-  --n-50: 13 18 38;   /* subtle hover bg on dark */
-  --n-100: 19 25 48;  /* borders soft */
-  --n-200: 27 34 62;  /* borders */
+  --n-50: 13 18 38;
+  --n-100: 19 25 48;
+  --n-200: 27 34 62;
   --n-300: 48 56 88;
   --n-400: 105 112 150;
   --n-500: 152 158 194;
@@ -23,22 +68,19 @@ html[data-theme='midnight'] {
   --n-800: 242 243 250;
   --n-900: 249 250 253;
   --n-950: 255 255 255;
-  /* surfaces — deep navy to near-black */
-  --canvas: 4 6 18;        /* page background */
-  --canvas-2: 7 10 26;     /* wells, inputs, code */
-  --surface: 11 16 34;     /* cards */
-  --surface-2: 16 22 44;   /* raised cards, hover */
-  --line: 27 34 62;        /* default border */
+  --canvas: 4 6 18;
+  --canvas-2: 7 10 26;
+  --surface: 11 16 34;
+  --surface-2: 16 22 44;
+  --line: 27 34 62;
   --line-strong: 48 56 88;
-  /* accent — electric violet */
   --accent: 139 92 246;
   --accent-strong: 167 139 250;
   --accent-bright: 196 181 253;
-  --accent-soft: 76 29 149;       /* brand-50/100 role: tinted bg */
+  --accent-soft: 76 29 149;
   --accent-soft-2: 91 33 182;
-  --accent-on: 255 255 255;       /* text on accent bg */
-  --accent-on-soft: 221 214 254;  /* brand-200 role: soft text on tinted bg */
-  /* hero glow pair — violet + fuchsia neon */
+  --accent-on: 255 255 255;
+  --accent-on-soft: 221 214 254;
   --glow-1: 139 92 246;
   --glow-2: 217 70 239;
   --hero-overlay: 4 6 18;
@@ -145,39 +187,6 @@ html[data-theme='gold'] {
   --shadow-tint: 9 7 4;
 }
 
-html[data-theme='luxury-light'] {
-  color-scheme: light;
-  --n-50: 248 250 253;
-  --n-100: 241 245 249;
-  --n-200: 226 232 240;
-  --n-300: 203 213 225;
-  --n-400: 148 163 184;
-  --n-500: 100 116 139;
-  --n-600: 71 85 105;
-  --n-700: 51 65 85;
-  --n-800: 30 41 59;
-  --n-900: 15 23 42;
-  --n-950: 2 6 23;
-  --canvas: 246 248 252;
-  --canvas-2: 240 244 250;
-  --surface: 255 255 255;
-  --surface-2: 248 250 253;
-  --line: 226 232 240;
-  --line-strong: 203 213 225;
-  --accent: 37 99 235;
-  --accent-strong: 29 78 216;
-  --accent-bright: 37 99 235;
-  --accent-soft: 219 234 254;
-  --accent-soft-2: 191 219 254;
-  --accent-on: 255 255 255;
-  --accent-on-soft: 30 64 175;
-  --glow-1: 37 99 235;
-  --glow-2: 6 182 212;
-  --hero-overlay: 15 23 42;
-  --ring: 59 130 246;
-  --shadow-tint: 30 58 138;
-}
-
 /* ==========================================================================
    Base
    ========================================================================== */
@@ -194,7 +203,7 @@ body {
 }
 
 ::selection {
-  background: rgb(var(--accent) / 0.35);
+  background: rgb(var(--accent) / 0.25);
 }
 
 /* Theme-aware scrollbar */
@@ -210,18 +219,18 @@ body {
   border-radius: 8px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgb(var(--accent) / 0.6);
+  background: rgb(var(--accent) / 0.5);
 }
 
 /* ==========================================================================
-   Utilities & components
+   Utilities & components — light-first base, neon opt-in for dark themes
    ========================================================================== */
 
-/* Hero decorative grid + aurora glow */
+/* Subtle brand grid used behind hero / banner sections */
 .hero-grid-bg {
   background-image:
-    linear-gradient(rgb(var(--accent-on) / 0.05) 1px, transparent 1px),
-    linear-gradient(90deg, rgb(var(--accent-on) / 0.05) 1px, transparent 1px);
+    linear-gradient(rgb(var(--accent) / 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(var(--accent) / 0.05) 1px, transparent 1px);
   background-size: 44px 44px;
 }
 .aurora {
@@ -238,7 +247,7 @@ body {
   height: 55vw;
   border-radius: 9999px;
   filter: blur(90px);
-  opacity: 0.28;
+  opacity: 0.16;
   animation: drift 16s ease-in-out infinite alternate;
 }
 .aurora::before {
@@ -257,15 +266,16 @@ body {
   to { transform: translate3d(4vw, 3vh, 0) scale(1.12); }
 }
 
-/* Glassmorphism panel */
+/* Frosted panel */
 .glass {
-  background: linear-gradient(135deg, rgb(var(--surface) / 0.82), rgb(var(--surface) / 0.62));
+  background: linear-gradient(135deg, rgb(var(--surface) / 0.94), rgb(var(--surface) / 0.86));
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
-  border: 1px solid rgb(var(--line) / 0.7);
+  border: 1px solid rgb(var(--line) / 0.8);
+  box-shadow: 0 10px 34px -16px rgb(var(--shadow-tint) / 0.35);
 }
 
-/* Shimmer sweep on premium cards */
+/* Gentle sweep on premium cards */
 .shimmer {
   position: relative;
   overflow: hidden;
@@ -274,7 +284,7 @@ body {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(105deg, transparent 40%, rgb(var(--accent-on) / 0.08) 50%, transparent 60%);
+  background: linear-gradient(105deg, transparent 40%, rgb(var(--accent-on) / 0.06) 50%, transparent 60%);
   transform: translateX(-120%);
   transition: transform 0.7s ease;
   pointer-events: none;
@@ -308,19 +318,19 @@ body {
 }
 .card-lift:hover {
   transform: translateY(-4px);
-  border-color: rgb(var(--accent) / 0.45);
+  border-color: rgb(var(--accent) / 0.4);
   box-shadow:
-    0 4px 8px -2px rgb(var(--shadow-tint) / 0.14),
-    0 18px 40px -8px rgb(var(--shadow-tint) / 0.3),
+    0 4px 8px -2px rgb(var(--shadow-tint) / 0.1),
+    0 18px 40px -8px rgb(var(--shadow-tint) / 0.22),
     0 0 0 1px rgb(var(--accent) / 0.12);
 }
 
-/* Accent glow for primary CTAs */
+/* Primary CTA emphasis — soft and professional on light */
 .glow-accent {
-  box-shadow: 0 0 0 1px rgb(var(--accent) / 0.3), 0 8px 28px -6px rgb(var(--accent) / 0.5);
+  box-shadow: 0 1px 2px rgb(var(--shadow-tint) / 0.18), 0 8px 22px -8px rgb(var(--accent) / 0.55);
 }
 .glow-accent:hover {
-  box-shadow: 0 0 0 1px rgb(var(--accent) / 0.5), 0 10px 36px -6px rgb(var(--accent) / 0.65);
+  box-shadow: 0 2px 4px rgb(var(--shadow-tint) / 0.16), 0 10px 28px -8px rgb(var(--accent) / 0.65);
 }
 
 /* Chat bubbles */
@@ -330,7 +340,7 @@ body {
   padding: 0.625rem 1rem;
   font-size: 0.875rem;
   line-height: 1.625;
-  box-shadow: 0 1px 2px rgb(var(--shadow-tint) / 0.2);
+  box-shadow: 0 1px 2px rgb(var(--shadow-tint) / 0.12);
 }
 .bubble-mine {
   margin-left: auto;
@@ -351,51 +361,51 @@ body {
   border-radius: 0.75rem;
   border: 1px solid rgb(245 158 11 / 0.35);
   background: rgb(245 158 11 / 0.1);
-  color: rgb(251 191 36);
+  color: rgb(180 83 9);
   text-align: center;
   font-size: 0.75rem;
 }
 
-/* Dark-aware alerts (work on light and dark themes) */
+/* Alerts */
 .alert-error {
   border-radius: 0.75rem;
-  border: 1px solid rgb(239 68 68 / 0.35);
-  background: rgb(239 68 68 / 0.1);
+  border: 1px solid rgb(239 68 68 / 0.3);
+  background: rgb(239 68 68 / 0.08);
   padding: 0.75rem 1rem;
   font-size: 0.875rem;
   font-weight: 500;
-  color: rgb(248 113 113);
+  color: rgb(185 28 28);
 }
 .alert-success {
   border-radius: 0.75rem;
-  border: 1px solid rgb(16 185 129 / 0.35);
-  background: rgb(16 185 129 / 0.1);
+  border: 1px solid rgb(16 185 129 / 0.3);
+  background: rgb(16 185 129 / 0.08);
   padding: 0.75rem 1rem;
   font-size: 0.875rem;
   font-weight: 500;
-  color: rgb(52 211 153);
+  color: rgb(4 120 87);
 }
 
-/* Status badges readable on every theme */
+/* Status badges */
 .badge-live {
-  background: rgb(16 185 129 / 0.15);
-  color: rgb(52 211 153);
+  background: rgb(16 185 129 / 0.12);
+  color: rgb(4 120 87);
   border: 1px solid rgb(16 185 129 / 0.3);
 }
 .badge-danger {
-  background: rgb(239 68 68 / 0.15);
-  color: rgb(248 113 113);
+  background: rgb(239 68 68 / 0.12);
+  color: rgb(185 28 28);
   border: 1px solid rgb(239 68 68 / 0.3);
 }
 .badge-warn {
-  background: rgb(245 158 11 / 0.15);
-  color: rgb(251 191 36);
+  background: rgb(245 158 11 / 0.14);
+  color: rgb(146 64 14);
   border: 1px solid rgb(245 158 11 / 0.3);
 }
 
 /* Animated gradient text for display headings */
 .text-gradient {
-  background: linear-gradient(100deg, rgb(var(--accent-bright)) 10%, rgb(var(--accent-strong)) 45%, rgb(var(--glow-2)) 90%);
+  background: linear-gradient(100deg, rgb(var(--accent)) 10%, rgb(var(--accent-strong)) 55%, rgb(var(--glow-2)) 95%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -430,35 +440,95 @@ body {
   html { scroll-behavior: auto; }
 }
 
-/* Light theme needs darker status text for contrast */
-html[data-theme='luxury-light'] .text-emerald-400 { color: rgb(4 120 87); }
-html[data-theme='luxury-light'] .text-emerald-300 { color: rgb(4 120 87); }
-html[data-theme='luxury-light'] .text-red-400 { color: rgb(185 28 28); }
-html[data-theme='luxury-light'] .text-red-500 { color: rgb(220 38 38); }
-html[data-theme='luxury-light'] .text-amber-400 { color: rgb(146 64 14); }
-html[data-theme='luxury-light'] .text-amber-300 { color: rgb(146 64 14); }
-html[data-theme='luxury-light'] .badge-live {
-  color: rgb(4 120 87);
-  background: rgb(16 185 129 / 0.12);
+/* Dark themes: restore vivid status/alert colors for contrast on dark */
+html[data-theme='midnight'] .text-emerald-400,
+html[data-theme='purple'] .text-emerald-400,
+html[data-theme='cyber'] .text-emerald-400,
+html[data-theme='gold'] .text-emerald-400,
+html[data-theme='midnight'] .text-emerald-300,
+html[data-theme='purple'] .text-emerald-300,
+html[data-theme='cyber'] .text-emerald-300,
+html[data-theme='gold'] .text-emerald-300,
+html[data-theme='midnight'] .text-emerald-600,
+html[data-theme='purple'] .text-emerald-600,
+html[data-theme='cyber'] .text-emerald-600,
+html[data-theme='gold'] .text-emerald-600 { color: rgb(52 211 153); }
+html[data-theme='midnight'] .text-sky-600,
+html[data-theme='purple'] .text-sky-600,
+html[data-theme='cyber'] .text-sky-600,
+html[data-theme='gold'] .text-sky-600 { color: rgb(125 211 252); }
+html[data-theme='midnight'] .text-fuchsia-600,
+html[data-theme='purple'] .text-fuchsia-600,
+html[data-theme='cyber'] .text-fuchsia-600,
+html[data-theme='gold'] .text-fuchsia-600 { color: rgb(232 121 249); }
+html[data-theme='midnight'] .text-rose-600,
+html[data-theme='purple'] .text-rose-600,
+html[data-theme='cyber'] .text-rose-600,
+html[data-theme='gold'] .text-rose-600 { color: rgb(253 164 175); }
+html[data-theme='midnight'] .text-violet-600,
+html[data-theme='purple'] .text-violet-600,
+html[data-theme='cyber'] .text-violet-600,
+html[data-theme='gold'] .text-violet-600 { color: rgb(196 181 253); }
+html[data-theme='midnight'] .text-amber-600,
+html[data-theme='purple'] .text-amber-600,
+html[data-theme='cyber'] .text-amber-600,
+html[data-theme='gold'] .text-amber-600 { color: rgb(251 191 36); }
+html[data-theme='midnight'] .text-red-400,
+html[data-theme='purple'] .text-red-400,
+html[data-theme='cyber'] .text-red-400,
+html[data-theme='gold'] .text-red-400,
+html[data-theme='midnight'] .text-red-500,
+html[data-theme='purple'] .text-red-500,
+html[data-theme='cyber'] .text-red-500,
+html[data-theme='gold'] .text-red-500 { color: rgb(248 113 113); }
+html[data-theme='midnight'] .text-amber-400,
+html[data-theme='purple'] .text-amber-400,
+html[data-theme='cyber'] .text-amber-400,
+html[data-theme='gold'] .text-amber-400,
+html[data-theme='midnight'] .text-amber-300,
+html[data-theme='purple'] .text-amber-300,
+html[data-theme='cyber'] .text-amber-300,
+html[data-theme='gold'] .text-amber-300 { color: rgb(251 191 36); }
+html[data-theme='midnight'] .badge-live,
+html[data-theme='purple'] .badge-live,
+html[data-theme='cyber'] .badge-live,
+html[data-theme='gold'] .badge-live {
+  color: rgb(52 211 153);
+  background: rgb(16 185 129 / 0.15);
 }
-html[data-theme='luxury-light'] .badge-danger {
-  color: rgb(185 28 28);
-  background: rgb(239 68 68 / 0.12);
+html[data-theme='midnight'] .badge-danger,
+html[data-theme='purple'] .badge-danger,
+html[data-theme='cyber'] .badge-danger,
+html[data-theme='gold'] .badge-danger {
+  color: rgb(248 113 113);
+  background: rgb(239 68 68 / 0.15);
 }
-html[data-theme='luxury-light'] .badge-warn {
-  color: rgb(146 64 14);
-  background: rgb(245 158 11 / 0.14);
+html[data-theme='midnight'] .badge-warn,
+html[data-theme='purple'] .badge-warn,
+html[data-theme='cyber'] .badge-warn,
+html[data-theme='gold'] .badge-warn {
+  color: rgb(251 191 36);
+  background: rgb(245 158 11 / 0.15);
 }
-html[data-theme='luxury-light'] .alert-error {
-  color: rgb(185 28 28);
+html[data-theme='midnight'] .alert-error,
+html[data-theme='purple'] .alert-error,
+html[data-theme='cyber'] .alert-error,
+html[data-theme='gold'] .alert-error {
+  color: rgb(248 113 113);
 }
-html[data-theme='luxury-light'] .alert-success {
-  color: rgb(4 120 87);
+html[data-theme='midnight'] .alert-success,
+html[data-theme='purple'] .alert-success,
+html[data-theme='cyber'] .alert-success,
+html[data-theme='gold'] .alert-success {
+  color: rgb(52 211 153);
 }
-html[data-theme='luxury-light'] .bubble-system {
-  background: rgb(253 230 138 / 0.5);
-  color: rgb(146 64 14);
-  border-color: rgb(253 230 138);
+html[data-theme='midnight'] .bubble-system,
+html[data-theme='purple'] .bubble-system,
+html[data-theme='cyber'] .bubble-system,
+html[data-theme='gold'] .bubble-system {
+  background: rgb(245 158 11 / 0.1);
+  color: rgb(251 191 36);
+  border-color: rgb(245 158 11 / 0.35);
 }
 
 /* On accent-colored backgrounds, text must follow the theme's on-accent color
@@ -470,7 +540,9 @@ html[data-theme='luxury-light'] .bubble-system {
 .bg-gradient-to-r.from-brand-600.text-white,
 .bg-gradient-to-br.from-brand-500.text-white,
 .bg-gradient-to-br.from-brand-400.text-white,
-.bg-gradient-to-r.from-brand-700.text-white {
+.bg-gradient-to-r.from-brand-700.text-white,
+.bg-gradient-to-r.from-brand-800.text-white,
+.bg-gradient-to-br.from-brand-700.text-white {
   color: rgb(var(--accent-on));
 }
 
@@ -486,17 +558,250 @@ input[type='number'] {
 }
 
 /* ==========================================================================
-   Cinematic esports layer — reference-matched hero & neon components
+   Component layer — clean professional base (light default)
    ========================================================================== */
 
-/* Hero display headline — heavy italic esports face */
+/* Display headings — modern, clean, non-italic (replaces the esports face) */
 .font-hero {
-  font-family: 'Exo 2', 'Sora', 'Inter', ui-sans-serif, system-ui, sans-serif;
-  font-style: italic;
+  font-family: 'Sora', 'Inter', ui-sans-serif, system-ui, sans-serif;
+  font-style: normal;
   letter-spacing: -0.02em;
 }
 
-/* Hero artwork: blends the cinematic key art into the page canvas */
+/* Golden accent for crowns, stars and highlight copy */
+.text-gold { color: rgb(180 83 9); }
+.bg-gold { background-color: rgb(250 204 21); }
+
+/* Soft glow for display headings (no neon text on light) */
+.text-glow {
+  text-shadow: none;
+}
+
+/* Framed card — subtle border, elegant shadow */
+.neon-frame {
+  border: 1px solid rgb(var(--line));
+  box-shadow:
+    0 1px 2px rgb(var(--shadow-tint) / 0.06),
+    0 10px 30px -14px rgb(var(--shadow-tint) / 0.25);
+  transition: box-shadow 0.3s ease, border-color 0.3s ease, transform 0.3s ease;
+}
+.neon-frame:hover {
+  border-color: rgb(var(--accent) / 0.35);
+  box-shadow:
+    0 2px 4px rgb(var(--shadow-tint) / 0.08),
+    0 16px 40px -14px rgb(var(--shadow-tint) / 0.3),
+    0 0 0 1px rgb(var(--accent) / 0.12);
+}
+
+/* Frosted bar — top navigation and floating chips */
+.pill-nav {
+  background: rgb(var(--surface) / 0.92);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgb(var(--line) / 0.9);
+  box-shadow:
+    0 1px 2px rgb(var(--shadow-tint) / 0.05),
+    0 10px 30px -16px rgb(var(--shadow-tint) / 0.28);
+}
+
+/* Active nav link — solid blue pill */
+.nav-active {
+  background: rgb(var(--accent));
+  color: rgb(var(--accent-on));
+  box-shadow: 0 4px 14px -4px rgb(var(--accent) / 0.55);
+}
+
+/* Price chip — soft blue tint */
+.price-chip {
+  background: rgb(var(--accent-soft));
+  border: 1px solid rgb(var(--accent) / 0.25);
+  color: rgb(var(--accent-on-soft));
+}
+
+/* Category sidebar item */
+.cat-item {
+  transition: background-color 0.25s ease, border-color 0.25s ease, transform 0.25s ease;
+}
+.cat-item:hover {
+  background: rgb(var(--accent) / 0.07);
+  border-color: rgb(var(--accent) / 0.35);
+  transform: translateX(3px);
+}
+
+/* Icon tile — GamerCave-style rounded app icon */
+.tile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border-radius: 0.75rem;
+}
+.tile-blue   { background: rgb(var(--accent) / 0.12);     color: rgb(var(--accent-on-soft)); }
+.tile-green  { background: rgb(16 185 129 / 0.12);  color: rgb(4 120 87); }
+.tile-amber  { background: rgb(245 158 11 / 0.14);  color: rgb(180 83 9); }
+.tile-sky    { background: rgb(14 165 233 / 0.12);  color: rgb(3 105 161); }
+.tile-violet { background: rgb(139 92 246 / 0.12);  color: rgb(124 58 237); }
+.tile-rose   { background: rgb(244 63 94 / 0.12);   color: rgb(225 29 72); }
+
+/* Services strip icon bubble */
+.service-icon {
+  background: rgb(var(--accent) / 0.1);
+  border: 1px solid rgb(var(--accent) / 0.18);
+}
+
+/* Section heading chip (icon holder) */
+.section-chip {
+  background: linear-gradient(135deg, rgb(var(--accent)), rgb(var(--accent-strong)));
+  color: rgb(var(--accent-on));
+  box-shadow: 0 4px 12px -4px rgb(var(--accent) / 0.5);
+}
+
+/* ==========================================================================
+   Dark theme component overrides — neon personality preserved
+   ========================================================================== */
+
+/* Hero glow pair for dark neon themes */
+html[data-theme='midnight'] .text-glow,
+html[data-theme='purple'] .text-glow,
+html[data-theme='cyber'] .text-glow,
+html[data-theme='gold'] .text-glow {
+  text-shadow: 0 0 18px rgb(var(--accent) / 0.55), 0 0 44px rgb(var(--glow-2) / 0.3);
+}
+
+html[data-theme='midnight'] .text-gold,
+html[data-theme='purple'] .text-gold,
+html[data-theme='cyber'] .text-gold,
+html[data-theme='gold'] .text-gold {
+  color: rgb(250 204 21);
+}
+
+html[data-theme='midnight'] .neon-frame,
+html[data-theme='purple'] .neon-frame,
+html[data-theme='cyber'] .neon-frame,
+html[data-theme='gold'] .neon-frame {
+  border: 1px solid rgb(var(--accent) / 0.3);
+  box-shadow:
+    0 0 0 1px rgb(var(--accent) / 0.08),
+    0 0 24px -6px rgb(var(--accent) / 0.28),
+    0 14px 38px -12px rgb(var(--shadow-tint) / 0.5);
+}
+html[data-theme='midnight'] .neon-frame:hover,
+html[data-theme='purple'] .neon-frame:hover,
+html[data-theme='cyber'] .neon-frame:hover,
+html[data-theme='gold'] .neon-frame:hover {
+  border-color: rgb(var(--accent) / 0.6);
+  box-shadow:
+    0 0 0 1px rgb(var(--accent) / 0.18),
+    0 0 34px -6px rgb(var(--accent) / 0.45),
+    0 18px 46px -12px rgb(var(--shadow-tint) / 0.6);
+}
+
+html[data-theme='midnight'] .pill-nav,
+html[data-theme='purple'] .pill-nav,
+html[data-theme='cyber'] .pill-nav,
+html[data-theme='gold'] .pill-nav {
+  background: linear-gradient(135deg, rgb(var(--surface) / 0.88), rgb(var(--surface) / 0.66));
+  border: 1px solid rgb(var(--accent) / 0.22);
+  box-shadow:
+    0 1px 0 0 rgb(var(--accent-on) / 0.04) inset,
+    0 10px 34px -12px rgb(var(--accent) / 0.35);
+}
+
+html[data-theme='midnight'] .nav-active,
+html[data-theme='purple'] .nav-active,
+html[data-theme='cyber'] .nav-active,
+html[data-theme='gold'] .nav-active {
+  background: linear-gradient(135deg, rgb(var(--accent) / 0.95), rgb(var(--accent-soft-2) / 0.95));
+  box-shadow: 0 0 0 1px rgb(var(--accent-bright) / 0.35), 0 6px 22px -6px rgb(var(--accent) / 0.7);
+}
+
+html[data-theme='midnight'] .price-chip,
+html[data-theme='purple'] .price-chip,
+html[data-theme='cyber'] .price-chip,
+html[data-theme='gold'] .price-chip {
+  background: linear-gradient(135deg, rgb(var(--accent) / 0.2), rgb(var(--accent-soft) / 0.4));
+  border: 1px solid rgb(var(--accent) / 0.4);
+  color: rgb(var(--accent-bright));
+  text-shadow: 0 0 12px rgb(var(--accent) / 0.5);
+}
+
+html[data-theme='midnight'] .glow-accent,
+html[data-theme='purple'] .glow-accent,
+html[data-theme='cyber'] .glow-accent,
+html[data-theme='gold'] .glow-accent {
+  box-shadow: 0 0 0 1px rgb(var(--accent) / 0.3), 0 8px 28px -6px rgb(var(--accent) / 0.5);
+}
+html[data-theme='midnight'] .glow-accent:hover,
+html[data-theme='purple'] .glow-accent:hover,
+html[data-theme='cyber'] .glow-accent:hover,
+html[data-theme='gold'] .glow-accent:hover {
+  box-shadow: 0 0 0 1px rgb(var(--accent) / 0.5), 0 10px 36px -6px rgb(var(--accent) / 0.65);
+}
+
+html[data-theme='midnight'] .service-icon,
+html[data-theme='purple'] .service-icon,
+html[data-theme='cyber'] .service-icon,
+html[data-theme='gold'] .service-icon {
+  background: linear-gradient(135deg, rgb(var(--accent) / 0.22), rgb(var(--accent-soft) / 0.45));
+  border: 1px solid rgb(var(--accent) / 0.35);
+  box-shadow: 0 0 16px -4px rgb(var(--accent) / 0.4);
+}
+
+html[data-theme='midnight'] .section-chip,
+html[data-theme='purple'] .section-chip,
+html[data-theme='cyber'] .section-chip,
+html[data-theme='gold'] .section-chip {
+  box-shadow: 0 0 18px -4px rgb(var(--accent) / 0.6);
+}
+
+html[data-theme='midnight'] .glass,
+html[data-theme='purple'] .glass,
+html[data-theme='cyber'] .glass,
+html[data-theme='gold'] .glass {
+  background: linear-gradient(135deg, rgb(var(--surface) / 0.82), rgb(var(--surface) / 0.62));
+  border: 1px solid rgb(var(--line) / 0.7);
+  box-shadow: none;
+}
+
+/* Icon tiles — lighter fills on dark themes */
+html[data-theme='midnight'] .tile-green,
+html[data-theme='purple'] .tile-green,
+html[data-theme='cyber'] .tile-green,
+html[data-theme='gold'] .tile-green { color: rgb(52 211 153); }
+html[data-theme='midnight'] .tile-amber,
+html[data-theme='purple'] .tile-amber,
+html[data-theme='cyber'] .tile-amber,
+html[data-theme='gold'] .tile-amber { color: rgb(251 191 36); }
+html[data-theme='midnight'] .tile-sky,
+html[data-theme='purple'] .tile-sky,
+html[data-theme='cyber'] .tile-sky,
+html[data-theme='gold'] .tile-sky { color: rgb(125 211 252); }
+html[data-theme='midnight'] .tile-violet,
+html[data-theme='purple'] .tile-violet,
+html[data-theme='cyber'] .tile-violet,
+html[data-theme='gold'] .tile-violet { color: rgb(196 181 253); }
+html[data-theme='midnight'] .tile-rose,
+html[data-theme='purple'] .tile-rose,
+html[data-theme='cyber'] .tile-rose,
+html[data-theme='gold'] .tile-rose { color: rgb(253 164 175); }
+html[data-theme='midnight'] .tile-blue,
+html[data-theme='purple'] .tile-blue,
+html[data-theme='cyber'] .tile-blue,
+html[data-theme='gold'] .tile-blue { color: rgb(var(--accent-bright)); }
+
+/* Dark themes keep a slightly stronger aurora */
+html[data-theme='midnight'] .aurora::before,
+html[data-theme='purple'] .aurora::before,
+html[data-theme='cyber'] .aurora::before,
+html[data-theme='gold'] .aurora::before,
+html[data-theme='midnight'] .aurora::after,
+html[data-theme='purple'] .aurora::after,
+html[data-theme='cyber'] .aurora::after,
+html[data-theme='gold'] .aurora::after {
+  opacity: 0.28;
+}
+
+/* Hero artwork (legacy asset hook — kept harmless for dark themes) */
 .hero-art {
   position: absolute;
   inset: 0;
@@ -512,80 +817,4 @@ input[type='number'] {
     linear-gradient(90deg, rgb(var(--canvas)) 4%, rgb(var(--canvas) / 0.92) 26%, rgb(var(--canvas) / 0.38) 52%, rgb(var(--canvas) / 0.06) 74%, rgb(var(--canvas) / 0.4) 100%),
     linear-gradient(0deg, rgb(var(--canvas) / 0.85) 0%, transparent 34%),
     linear-gradient(180deg, rgb(var(--canvas) / 0.55) 0%, transparent 26%);
-}
-
-/* Golden accent for crowns, stars and highlight copy */
-.text-gold { color: rgb(250 204 21); }
-.bg-gold { background-color: rgb(250 204 21); }
-
-/* Neon text glow for display headings */
-.text-glow {
-  text-shadow: 0 0 18px rgb(var(--accent) / 0.55), 0 0 44px rgb(var(--glow-2) / 0.3);
-}
-
-/* Glass pill — top navigation and floating chips */
-.pill-nav {
-  background: linear-gradient(135deg, rgb(var(--surface) / 0.88), rgb(var(--surface) / 0.66));
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgb(var(--accent) / 0.22);
-  box-shadow:
-    0 1px 0 0 rgb(var(--accent-on) / 0.04) inset,
-    0 10px 34px -12px rgb(var(--accent) / 0.35);
-}
-
-/* Active nav link — purple neon pill */
-.nav-active {
-  background: linear-gradient(135deg, rgb(var(--accent) / 0.95), rgb(var(--accent-soft-2) / 0.95));
-  color: rgb(var(--accent-on));
-  box-shadow: 0 0 0 1px rgb(var(--accent-bright) / 0.35), 0 6px 22px -6px rgb(var(--accent) / 0.7);
-}
-
-/* Glowing frame — premium cards with neon border */
-.neon-frame {
-  border: 1px solid rgb(var(--accent) / 0.3);
-  box-shadow:
-    0 0 0 1px rgb(var(--accent) / 0.08),
-    0 0 24px -6px rgb(var(--accent) / 0.28),
-    0 14px 38px -12px rgb(var(--shadow-tint) / 0.5);
-  transition: box-shadow 0.3s ease, border-color 0.3s ease, transform 0.3s ease;
-}
-.neon-frame:hover {
-  border-color: rgb(var(--accent) / 0.6);
-  box-shadow:
-    0 0 0 1px rgb(var(--accent) / 0.18),
-    0 0 34px -6px rgb(var(--accent) / 0.45),
-    0 18px 46px -12px rgb(var(--shadow-tint) / 0.6);
-}
-
-/* Neon price chip */
-.price-chip {
-  background: linear-gradient(135deg, rgb(var(--accent) / 0.2), rgb(var(--accent-soft) / 0.4));
-  border: 1px solid rgb(var(--accent) / 0.4);
-  color: rgb(var(--accent-bright));
-  text-shadow: 0 0 12px rgb(var(--accent) / 0.5);
-}
-
-/* Category sidebar item */
-.cat-item {
-  transition: background-color 0.25s ease, border-color 0.25s ease, transform 0.25s ease;
-}
-.cat-item:hover {
-  background: rgb(var(--accent) / 0.12);
-  border-color: rgb(var(--accent) / 0.45);
-  transform: translateX(3px);
-}
-
-/* Services strip icon bubble */
-.service-icon {
-  background: linear-gradient(135deg, rgb(var(--accent) / 0.22), rgb(var(--accent-soft) / 0.45));
-  border: 1px solid rgb(var(--accent) / 0.35);
-  box-shadow: 0 0 16px -4px rgb(var(--accent) / 0.4);
-}
-
-/* Section heading chip (icon holder) */
-.section-chip {
-  background: linear-gradient(135deg, rgb(var(--accent) / 0.9), rgb(var(--accent-soft-2) / 0.9));
-  color: rgb(var(--accent-on));
-  box-shadow: 0 0 18px -4px rgb(var(--accent) / 0.6);
 }

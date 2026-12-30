@@ -90,18 +90,18 @@ const RANK_ICONS: Record<string, { icon: string; color: string }> = {
   Bronze: { icon: 'M12 8v8m-4-4h8M7 21h10M6 3h12l-2 6H8L6 3Z', color: 'text-amber-600' },
   Silver: { icon: 'm12 3 2.4 5.2 5.6.6-4.2 3.9 1.2 5.6L12 15.5 7 18.3l1.2-5.6L4 8.8l5.6-.6L12 3Z', color: 'text-n-500' },
   Gold: { icon: 'M2 13 4 5l4.5 3.5L12 2l3.5 6.5L20 5l2 8Zm0 2h20v2H2Z', color: 'text-gold' },
-  Platinum: { icon: 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z', color: 'text-cyan-300' },
-  Diamond: { icon: 'M6 3h12l4 6-10 12L2 9l4-6Zm0 6h12M9 3l-3 6 6 12m3-18 3 6-6 12', color: 'text-sky-400' },
-  Mythic: { icon: 'M13 2 3 14h7l-1 8 10-12h-7l1-8Z', color: 'text-fuchsia-400' },
-  Heroic: { icon: 'M13 2 3 14h7l-1 8 10-12h-7l1-8Zm-1 3 6.5 8M12 21v-7', color: 'text-brand-300' },
-  Grandmaster: { icon: 'M6 9H4.5a2.5 2.5 0 0 1 0-5H6m12 5h1.5a2.5 2.5 0 0 0 0-5H18M4 22h16M6 2v12a6 6 0 0 0 12 0V2', color: 'text-rose-400' }
+  Platinum: { icon: 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z', color: 'text-sky-600' },
+  Diamond: { icon: 'M6 3h12l4 6-10 12L2 9l4-6Zm0 6h12M9 3l-3 6 6 12m3-18 3 6-6 12', color: 'text-sky-600' },
+  Mythic: { icon: 'M13 2 3 14h7l-1 8 10-12h-7l1-8Z', color: 'text-fuchsia-600' },
+  Heroic: { icon: 'M13 2 3 14h7l-1 8 10-12h-7l1-8Zm-1 3 6.5 8M12 21v-7', color: 'text-brand-600' },
+  Grandmaster: { icon: 'M6 9H4.5a2.5 2.5 0 0 1 0-5H6m12 5h1.5a2.5 2.5 0 0 0 0-5H18M4 22h16M6 2v12a6 6 0 0 0 12 0V2', color: 'text-rose-600' }
 };
 
 const SERVICES = [
   {
     title: '100% Safe',
     sub: 'Transactions',
-    color: 'text-emerald-400',
+    tile: 'tile-green',
     icon: (
       <>
         <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" />
@@ -112,13 +112,13 @@ const SERVICES = [
   {
     title: 'Instant',
     sub: 'Publishing',
-    color: 'text-gold',
+    tile: 'tile-amber',
     icon: <path d="M13 2 3 14h7l-1 8 10-12h-7l1-8Z" />
   },
   {
     title: 'Live Chat',
     sub: 'Support',
-    color: 'text-sky-400',
+    tile: 'tile-sky',
     icon: (
       <>
         <path d="M21 12a8 8 0 1 0-3.5 6.6L21 21l-1.2-3.4A7.97 7.97 0 0 0 21 12Z" />
@@ -129,7 +129,7 @@ const SERVICES = [
   {
     title: 'Trusted',
     sub: 'Platform',
-    color: 'text-brand-300',
+    tile: 'tile-blue',
     icon: (
       <>
         <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" />
@@ -140,7 +140,7 @@ const SERVICES = [
   {
     title: 'Best',
     sub: 'Prices',
-    color: 'text-gold',
+    tile: 'tile-violet',
     icon: (
       <path d="m12 3 2.4 5.2 5.6.6-4.2 3.9 1.2 5.6L12 15.5 7 18.3l1.2-5.6L4 8.8l5.6-.6L12 3Z" />
     )
@@ -156,110 +156,120 @@ export default async function HomePage() {
 
   return (
     <div>
-      {/* ================= CINEMATIC HERO ================= */}
+      {/* ================= HERO — clean professional light ================= */}
       <section className="relative overflow-hidden">
+        {/* Soft brand wash behind the hero */}
         <div
-          className="hero-art"
-          style={{ backgroundImage: "url('/hero-art.png')" }}
+          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-brand-100/60 via-canvas to-canvas"
           aria-hidden="true"
         />
-        <div className="hero-grid-bg absolute inset-0 opacity-40" aria-hidden="true" />
+        <div className="hero-grid-bg absolute inset-0 opacity-70" aria-hidden="true" />
 
-        <div className="relative mx-auto max-w-7xl px-4 pb-16 pt-16 sm:px-6 md:pb-20 md:pt-20 lg:pt-24">
-          <div className="max-w-2xl animate-fade-in-up">
-            {/* Badge */}
-            <span className="pill-nav inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-bold uppercase tracking-widest text-n-700">
-              <CrownIcon className="h-3.5 w-5" />
-              Pakistan&apos;s Trusted FF Marketplace
-            </span>
+        <div className="relative mx-auto max-w-7xl px-4 pb-14 pt-12 sm:px-6 md:pb-16 md:pt-16">
+          <div className="grid items-center gap-10 lg:grid-cols-[1.08fr_0.92fr]">
+            <div className="animate-fade-in-up">
+              {/* Badge */}
+              <span className="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-4 py-2 text-xs font-bold uppercase tracking-widest text-brand-700 shadow-sm">
+                <CrownIcon className="h-3.5 w-5" />
+                Pakistan&apos;s Trusted FF Marketplace
+              </span>
 
-            {/* Reference-style giant italic headline */}
-            <h1 className="font-hero mt-5 text-5xl font-black uppercase leading-[0.95] text-white sm:text-6xl md:text-7xl xl:text-8xl">
-              <span className="block drop-shadow-[0_2px_18px_rgba(0,0,0,0.8)]">Adnan FF</span>
-              <span className="text-gradient text-glow block">Dealer</span>
-            </h1>
+              {/* Headline */}
+              <h1 className="font-display mt-5 text-4xl font-extrabold leading-[1.05] tracking-tight text-slate-900 sm:text-5xl xl:text-6xl">
+                Buy &amp; Sell <span className="text-gradient">Free Fire IDs</span>
+              </h1>
 
-            <p className="mt-4 font-hero text-xl font-bold italic text-white sm:text-2xl">
-              Buy &amp; Sell <span className="text-gold">Free Fire IDs</span>
-            </p>
-            <p className="mt-1 font-hero text-lg font-bold italic text-gold sm:text-xl">
-              Safe, Fast &amp; Trusted
-            </p>
+              <p className="mt-3 font-display text-xl font-bold text-gold sm:text-2xl">
+                Safe, Fast &amp; Trusted
+              </p>
 
-            <p className="mt-5 max-w-xl text-sm leading-relaxed text-n-400 sm:text-base">
-              Real screenshots, transparent PKR prices, instant publishing. Every
-              deal is closed safely through private chat with our admin.
-            </p>
+              <p className="mt-4 max-w-xl text-base leading-relaxed text-slate-500">
+                Real screenshots, transparent PKR prices, instant publishing. Every
+                deal is closed safely through private chat with our admin.
+              </p>
 
-            {/* CTAs */}
-            <div className="mt-8 flex flex-wrap items-center gap-3">
-              <Link
-                href="/listings"
-                className="glow-accent group inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-brand-600 to-brand-800 px-7 py-3.5 text-sm font-bold text-white transition-all hover:-translate-y-0.5"
-              >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="transition-transform group-hover:translate-x-1">
-                  <path d="M5 12h14m-6-6 6 6-6 6" />
-                </svg>
-                Explore Now
-              </Link>
-              <Link
-                href="/sell"
-                className="pill-nav inline-flex items-center gap-2 rounded-full px-7 py-3.5 text-sm font-bold text-n-800 transition-all hover:-translate-y-0.5 hover:text-white"
-              >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M12 16V8m0 0 3 3m-3-3-3 3M4 20h16a1 1 0 0 0 1-1V5a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1Z" />
-                </svg>
-                Sell Your ID — it&apos;s free
-              </Link>
+              {/* CTAs */}
+              <div className="mt-8 flex flex-wrap items-center gap-3">
+                <Link
+                  href="/listings"
+                  className="glow-accent group inline-flex items-center gap-2 rounded-full bg-brand-600 px-7 py-3.5 text-sm font-bold text-white transition-all hover:-translate-y-0.5 hover:bg-brand-700"
+                >
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="transition-transform group-hover:translate-x-1">
+                    <path d="M5 12h14m-6-6 6 6-6 6" />
+                  </svg>
+                  Explore Now
+                </Link>
+                <Link
+                  href="/sell"
+                  className="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-7 py-3.5 text-sm font-bold text-slate-700 shadow-sm transition-all hover:-translate-y-0.5 hover:border-brand-300 hover:text-brand-700"
+                >
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M12 16V8m0 0 3 3m-3-3-3 3M4 20h16a1 1 0 0 0 1-1V5a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1Z" />
+                  </svg>
+                  Sell Your ID — it&apos;s free
+                </Link>
+              </div>
             </div>
-          </div>
 
-          {/* Right-side motto + game wordmark (decorative, xl only) */}
-          <div className="pointer-events-none absolute right-6 top-10 hidden text-right xl:block">
-            <div className="font-hero text-3xl font-black italic tracking-tight text-white drop-shadow-[0_2px_16px_rgba(0,0,0,0.85)]">
-              FREE
-              <svg viewBox="0 0 24 24" className="mx-0.5 inline h-6 w-6 text-gold" fill="currentColor" aria-hidden="true">
-                <path d="M13 2 3 14h7l-1 8 10-12h-7l1-8Z" />
-              </svg>
-              FIRE
+            {/* Right: clean brand panel (decorative, lg only) */}
+            <div className="relative hidden lg:block">
+              <div className="aurora" aria-hidden="true" />
+              <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-brand-600 via-brand-700 to-brand-800 p-8 text-white shadow-xl">
+                <div className="hero-grid-bg absolute inset-0 opacity-40" aria-hidden="true" />
+                <div className="relative">
+                  <CrownIcon className="h-8 w-14" />
+                  <div className="mt-5 font-display text-3xl font-extrabold tracking-tight">
+                    ADNAN FF DEALER
+                  </div>
+                  <p className="mt-2 text-sm font-semibold text-white/85">
+                    Buy • Sell • Trade Free Fire IDs
+                  </p>
+                  <div className="mt-7 inline-flex items-center gap-2 rounded-full bg-white/15 px-4 py-2 text-xs font-bold backdrop-blur-sm">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" />
+                      <path d="m9 12 2 2 4-4" />
+                    </svg>
+                    Safe, Fast &amp; Trusted
+                  </div>
+                </div>
+              </div>
             </div>
-            <div className="font-hero mt-2 text-xl font-bold italic text-n-600">Play Bigger.</div>
-            <div className="font-hero text-xl font-bold italic text-n-600">Trade Better.</div>
-            <div
-              className="ml-auto mt-2 h-1 w-28 rounded-full"
-              style={{ background: 'linear-gradient(90deg, rgb(250 204 21), transparent)' }}
-            />
           </div>
 
           {/* Live stats — real database counts */}
-          <div className="mt-12 grid max-w-2xl grid-cols-3 gap-3 sm:gap-4">
+          <div className="mt-10 grid max-w-3xl grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
             {[
-              { label: 'Live listings', value: counts.listings, icon: 'M3 3h7v7H3V3Zm11 0h7v7h-7V3ZM3 14h7v7H3v-7Zm11 0h7v7h-7v-7Z' },
-              { label: 'Registered users', value: counts.users, icon: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm13 10v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75' },
-              { label: 'IDs sold', value: counts.deals, icon: 'm9 12 2 2 4-4M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z' }
+              { label: 'Live listings', value: counts.listings, tile: 'tile-blue', icon: 'M3 3h7v7H3V3Zm11 0h7v7h-7V3ZM3 14h7v7H3v-7Zm11 0h7v7h-7v-7Z' },
+              { label: 'Registered users', value: counts.users, tile: 'tile-green', icon: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm13 10v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75' },
+              { label: 'IDs sold', value: counts.deals, tile: 'tile-amber', icon: 'm9 12 2 2 4-4M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z' }
             ].map((stat) => (
               <div
                 key={stat.label}
-                className="pill-nav group rounded-2xl p-3.5 text-center transition-all hover:-translate-y-0.5 sm:p-4"
+                className="card-lift flex items-center gap-3 rounded-2xl border border-line bg-surface p-4 shadow-card"
               >
-                <svg
-                  width="18"
-                  height="18"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  className="mx-auto text-brand-300 transition-transform group-hover:scale-110"
-                  aria-hidden="true"
-                >
-                  <path d={stat.icon} />
-                </svg>
-                <div className="font-display mt-2 text-2xl font-extrabold text-white sm:text-3xl">{stat.value}</div>
-                <div className="mt-1 text-[11px] font-semibold uppercase tracking-wider text-n-400">
-                  {stat.label}
-                </div>
+                <span className={`tile h-11 w-11 ${stat.tile}`}>
+                  <svg
+                    width="19"
+                    height="19"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d={stat.icon} />
+                  </svg>
+                </span>
+                <span className="min-w-0">
+                  <span className="block font-display text-xl font-extrabold text-slate-900 sm:text-2xl">
+                    {stat.value}
+                  </span>
+                  <span className="block truncate text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                    {stat.label}
+                  </span>
+                </span>
               </div>
             ))}
           </div>
@@ -275,7 +285,7 @@ export default async function HomePage() {
                 key={s.title + s.sub}
                 className="pill-nav flex items-center gap-3 rounded-2xl px-4 py-3 transition-all hover:-translate-y-0.5"
               >
-                <span className={`service-icon flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${s.color}`}>
+                <span className={`service-icon tile h-10 w-10 shrink-0 ${s.tile}`}>
                   <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     {s.icon}
                   </svg>
@@ -326,7 +336,7 @@ export default async function HomePage() {
                 })}
                 <Link
                   href="/listings"
-                  className="glow-accent mt-2 flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-brand-600 to-brand-800 px-4 py-3 text-sm font-bold text-white transition-all hover:-translate-y-0.5"
+                  className="glow-accent mt-2 flex items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 py-3 text-sm font-bold text-white transition-all hover:-translate-y-0.5 hover:bg-brand-700"
                 >
                   View All Categories
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
@@ -442,8 +452,8 @@ export default async function HomePage() {
               {/* Real database counts */}
               <div className="mt-4 flex flex-col gap-2">
                 {[
-                  { value: counts.listings, label: 'Live Listings', color: 'text-brand-300' },
-                  { value: counts.users, label: 'Registered Users', color: 'text-emerald-400' },
+                  { value: counts.listings, label: 'Live Listings', color: 'text-brand-700' },
+                  { value: counts.users, label: 'Registered Users', color: 'text-emerald-600' },
                   { value: counts.deals, label: 'IDs Sold', color: 'text-gold' }
                 ].map((s) => (
                   <div key={s.label} className="flex items-center gap-3 rounded-xl border border-line bg-canvas-2/60 px-3 py-2.5">
@@ -485,7 +495,7 @@ export default async function HomePage() {
                   'Encrypted passwords and rate limiting'
                 ].map((item) => (
                   <li key={item} className="flex items-start gap-2">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" className="mt-0.5 shrink-0 text-emerald-400">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" className="mt-0.5 shrink-0 text-emerald-600">
                       <path d="m5 13 4 4L19 7" />
                     </svg>
                     {item}
@@ -574,19 +584,19 @@ export default async function HomePage() {
               </h2>
               <ul className="mt-4 grid gap-2.5 text-sm text-n-500 sm:grid-cols-2">
                 <li className="flex items-start gap-2">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className="mt-0.5 shrink-0 text-emerald-400"><path d="m5 13 4 4L19 7" /></svg>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className="mt-0.5 shrink-0 text-emerald-600"><path d="m5 13 4 4L19 7" /></svg>
                   We never ask for Gmail or Free Fire passwords in listing forms
                 </li>
                 <li className="flex items-start gap-2">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className="mt-0.5 shrink-0 text-emerald-400"><path d="m5 13 4 4L19 7" /></svg>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className="mt-0.5 shrink-0 text-emerald-600"><path d="m5 13 4 4L19 7" /></svg>
                   Passwords and OTPs are never stored on this website
                 </li>
                 <li className="flex items-start gap-2">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className="mt-0.5 shrink-0 text-emerald-400"><path d="m5 13 4 4L19 7" /></svg>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className="mt-0.5 shrink-0 text-emerald-600"><path d="m5 13 4 4L19 7" /></svg>
                   Account transfer details stay private between you and admin
                 </li>
                 <li className="flex items-start gap-2">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className="mt-0.5 shrink-0 text-emerald-400"><path d="m5 13 4 4L19 7" /></svg>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className="mt-0.5 shrink-0 text-emerald-600"><path d="m5 13 4 4L19 7" /></svg>
                   Encrypted passwords, protected admin routes, rate limiting
                 </li>
               </ul>

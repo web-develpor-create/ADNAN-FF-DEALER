@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { query } from '@/lib/db';
 import { getAdminStatus } from '@/lib/chat';
+import { getSessionUser } from '@/lib/auth';
 import { formatPKR, timeAgo } from '@/lib/format';
 
 export const dynamic = 'force-dynamic';
@@ -17,7 +18,7 @@ interface Stats {
 }
 
 export default async function AdminOverviewPage() {
-  const [totals, chat, payments, verifications, reports, trend, adminStatus, latest] = await Promise.all([
+  const [totals, chat, payments, verifications, reports, trend, adminStatus, latest, me] = await Promise.all([
     query<Stats>(
       `SELECT
          (SELECT COUNT(*)::int FROM users WHERE role = 'user') AS total_users,
@@ -60,7 +61,8 @@ export default async function AdminOverviewPage() {
       `SELECT l.public_id, l.title, l.price, l.listing_type, l.status, l.created_at, u.username
        FROM listings l JOIN users u ON u.id = l.user_id
        ORDER BY l.created_at DESC LIMIT 6`
-    )
+    ),
+    getSessionUser()
   ]);
 
   const s = totals.rows[0];
@@ -68,56 +70,107 @@ export default async function AdminOverviewPage() {
   const p = payments.rows[0];
   const maxTrend = Math.max(1, ...trend.rows.map((r) => r.n));
 
+  /* GamerCave-style welcome header — greeting by time of day, real date */
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? 'Good Morning' : hour < 18 ? 'Good Afternoon' : 'Good Evening';
+  const today = new Date().toLocaleDateString('en-US', {
+    weekday: 'long',
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric'
+  });
+
   const cards = [
-    { label: 'Total users', value: s.total_users, sub: `${s.banned_users} banned`, href: '/dashboard/users', color: 'from-brand-500 to-brand-700' },
-    { label: 'Total listings', value: s.total_listings, sub: `${s.published_listings} published`, href: '/dashboard/listings', color: 'from-sky-500 to-sky-700' },
-    { label: 'Buy listings', value: s.buy_listings, sub: 'wanted by buyers', href: '/dashboard/listings?type=buy', color: 'from-amber-500 to-amber-600' },
-    { label: 'Sell listings', value: s.sell_listings, sub: `${s.sold_listings} sold`, href: '/dashboard/listings?type=sell', color: 'from-emerald-500 to-emerald-600' },
-    { label: 'Unread messages', value: c.unread, sub: `${c.customers} chat customers`, href: '/dashboard/chat', color: 'from-violet-500 to-violet-700' },
-    { label: 'Payments to verify', value: verifications.rows[0].pending, sub: `${verifications.rows[0].verified} verified · ${verifications.rows[0].rejected} rejected`, href: '/dashboard/chat', color: 'from-amber-500 to-orange-600' },
-    { label: 'Open reports', value: reports.rows[0].open, sub: 'need review', href: '/dashboard/reports', color: 'from-rose-500 to-rose-600' }
+    { label: 'Total users', value: s.total_users, sub: `${s.banned_users} banned`, href: '/dashboard/users', tile: 'tile-blue', icon: 'M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm14 10v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75' },
+    { label: 'Total listings', value: s.total_listings, sub: `${s.published_listings} published`, href: '/dashboard/listings', tile: 'tile-sky', icon: 'M4 6h16M4 12h16M4 18h10' },
+    { label: 'Buy listings', value: s.buy_listings, sub: 'wanted by buyers', href: '/dashboard/listings?type=buy', tile: 'tile-amber', icon: 'M3 3h7v7H3V3Zm11 0h7v7h-7V3ZM3 14h7v7H3v-7Zm11 0h7v7h-7v-7Z' },
+    { label: 'Sell listings', value: s.sell_listings, sub: `${s.sold_listings} sold`, href: '/dashboard/listings?type=sell', tile: 'tile-green', icon: 'M12 16V8m0 0 3 3m-3-3-3 3M4 20h16a1 1 0 0 0 1-1V5a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1Z' },
+    { label: 'Unread messages', value: c.unread, sub: `${c.customers} chat customers`, href: '/dashboard/chat', tile: 'tile-violet', icon: 'M21 12a8 8 0 1 0-3.5 6.6L21 21l-1.2-3.4A7.97 7.97 0 0 0 21 12Z' },
+    { label: 'Payments to verify', value: verifications.rows[0].pending, sub: `${verifications.rows[0].verified} verified · ${verifications.rows[0].rejected} rejected`, href: '/dashboard/chat', tile: 'tile-amber', icon: 'M2 7h20v12H2zM2 11h20M6 15h4' },
+    { label: 'Open reports', value: reports.rows[0].open, sub: 'need review', href: '/dashboard/reports', tile: 'tile-rose', icon: 'M12 9v4m0 4h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z' }
   ];
 
   return (
     <div className="animate-fade-in">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-hero font-black italic tracking-tight text-slate-900">Overview</h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Live marketplace statistics and quick access to every tool.
-          </p>
+      {/* Welcome header — GamerCave-style greeting card */}
+      <div className="card-lift flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-line bg-surface p-5 shadow-card">
+        <div className="flex min-w-0 items-center gap-4">
+          <span className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-500 to-brand-700 text-lg font-black text-white shadow-md">
+            {(me?.username ?? 'A').charAt(0).toUpperCase()}
+            <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-surface bg-emerald-500" />
+          </span>
+          <div className="min-w-0">
+            <h1 className="flex flex-wrap items-center gap-2 text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">
+              {greeting}, {me?.username ?? 'Admin'}!
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/12 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-emerald-600">
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" />
+                </svg>
+                Administrator
+              </span>
+            </h1>
+            <p className="mt-1 flex items-center gap-1.5 text-xs text-slate-400">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <rect x="3" y="4" width="18" height="18" rx="2" />
+                <path d="M16 2v4M8 2v4M3 10h18" />
+              </svg>
+              {today}
+            </p>
+          </div>
         </div>
-        <span
-          className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-bold ${
-            adminStatus.online
-              ? 'bg-emerald-500/12 text-emerald-400 ring-1 ring-emerald-200'
-              : 'bg-slate-100 text-slate-500 ring-1 ring-slate-200'
-          }`}
-        >
+        <div className="flex flex-wrap items-center gap-2">
           <span
-            className={`h-2.5 w-2.5 rounded-full ${
-              adminStatus.online ? 'animate-pulse-soft bg-emerald-500/120' : 'bg-slate-400'
+            className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-bold ${
+              adminStatus.online
+                ? 'bg-emerald-500/12 text-emerald-600 ring-1 ring-emerald-200'
+                : 'bg-slate-100 text-slate-500 ring-1 ring-slate-200'
             }`}
-          />
-          Admin {adminStatus.online ? 'online' : 'offline'}
-        </span>
+          >
+            <span
+              className={`h-2 w-2 rounded-full ${
+                adminStatus.online ? 'animate-pulse-soft bg-emerald-500' : 'bg-slate-400'
+              }`}
+            />
+            Admin {adminStatus.online ? 'online' : 'offline'}
+          </span>
+          <Link
+            href="/dashboard/chat"
+            className="glow-accent inline-flex items-center gap-2 rounded-full bg-brand-600 px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-brand-700"
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M21 12a8 8 0 1 0-3.5 6.6L21 21l-1.2-3.4A7.97 7.97 0 0 0 21 12Z" />
+            </svg>
+            Chat Inbox
+          </Link>
+          <Link
+            href="/dashboard/listings"
+            className="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-4 py-2 text-sm font-bold text-slate-700 transition-colors hover:border-brand-300 hover:text-brand-700"
+          >
+            Manage Listings
+          </Link>
+        </div>
       </div>
 
       {/* Stat cards */}
-      <div className="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-3">
+      <div className="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
         {cards.map((card) => (
           <Link
             key={card.label}
             href={card.href}
-            className="card-lift group relative overflow-hidden rounded-2xl border border-slate-100 bg-surface p-5 shadow-card"
+            className="card-lift flex items-center gap-3.5 rounded-2xl border border-line bg-surface p-4 shadow-card"
           >
-            <div className={`absolute inset-x-0 top-0 h-1 bg-gradient-to-r ${card.color}`} />
-            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-              {card.label}
-            </div>
-            <div className="mt-1.5 text-3xl font-black text-slate-900">{card.value}</div>
-            <div className="mt-1 text-xs text-slate-400">{card.sub}</div>
+            <span className={`tile h-12 w-12 ${card.tile}`}>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d={card.icon} />
+              </svg>
+            </span>
+            <span className="min-w-0">
+              <span className="block text-2xl font-black leading-tight text-slate-900">{card.value}</span>
+              <span className="block truncate text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                {card.label}
+              </span>
+              <span className="block truncate text-[11px] text-slate-400">{card.sub}</span>
+            </span>
           </Link>
         ))}
       </div>

@@ -3,17 +3,17 @@
 import { useEffect, useRef, useState } from 'react';
 
 export const THEMES = [
-  { id: 'midnight', label: 'Midnight Blue', hint: 'Black & electric blue' },
+  { id: 'midnight', label: 'Midnight Blue', hint: 'Dark navy & violet neon' },
   { id: 'purple', label: 'Royal Purple', hint: 'Premium dark purple' },
   { id: 'cyber', label: 'Cyber Neon', hint: 'Dark neon cyan' },
   { id: 'gold', label: 'Black & Gold', hint: 'Luxury gold on black' },
-  { id: 'luxury-light', label: 'Clean Light', hint: 'Luxury light mode' }
+  { id: 'luxury-light', label: 'Clean Light', hint: 'Premium light & blue' }
 ] as const;
 
 export type ThemeId = (typeof THEMES)[number]['id'];
 
 const STORAGE_KEY = 'afd-theme';
-const DEFAULT_THEME: ThemeId = 'midnight';
+const DEFAULT_THEME: ThemeId = 'luxury-light';
 
 /** Swatch preview for each theme (accent over canvas). */
 function Swatch({ themeId }: { themeId: ThemeId }) {

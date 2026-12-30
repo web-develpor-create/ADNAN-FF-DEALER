@@ -36,22 +36,17 @@ export default function ListingCard({ listing }: { listing: ListingCardData }) {
             className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
           />
         ) : (
-          // Generated neon backdrop keeps empty-card slots premium instead of an empty gray box
-          <div className="relative h-full w-full">
-            <div
-              className="absolute inset-0 bg-cover bg-center transition-transform duration-500 group-hover:scale-105"
-              style={{ backgroundImage: "url('/card-backdrop.png')" }}
-              aria-hidden="true"
-            />
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-canvas/45 text-brand-200">
-              <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+          // Clean branded placeholder keeps empty-card slots premium
+          <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-canvas-2 to-surface-2">
+            <span className="tile h-12 w-12 border border-line bg-surface text-brand-600 shadow-sm">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M6 12h4m2 0h4M8 9.5h.01M16 9.5h.01" />
                 <rect x="2" y="6" width="20" height="12" rx="4" />
               </svg>
-              <span className="text-[11px] font-bold uppercase tracking-widest text-n-500">
-                {listing.rank} · Level {listing.account_level}
-              </span>
-            </div>
+            </span>
+            <span className="text-[11px] font-bold uppercase tracking-widest text-n-400">
+              {listing.rank} · Level {listing.account_level}
+            </span>
           </div>
         )}
         <span
