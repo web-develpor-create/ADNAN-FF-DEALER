@@ -37,3 +37,9 @@ export function isRecentlyActive(value: string | Date | null, seconds = 120): bo
   const d = typeof value === 'string' ? new Date(value) : value;
   return Date.now() - d.getTime() < seconds * 1000;
 }
+
+/** Client-safe label for wallet top-up payment methods. */
+export const METHOD_LABEL: Record<string, string> = {
+  jazzcash: 'JazzCash',
+  easypaisa: 'EasyPaisa'
+};

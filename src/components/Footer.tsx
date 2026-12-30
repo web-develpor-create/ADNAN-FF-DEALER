@@ -1,5 +1,7 @@
 import Link from 'next/link';
 import { Logo } from './Logo';
+import SocialLinks from './SocialLinks';
+import { SOCIAL_LINKS } from '@/lib/social';
 
 export default function Footer({
   siteName,
@@ -26,7 +28,7 @@ export default function Footer({
         aria-hidden="true"
       />
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6">
-        <div className="grid gap-10 md:grid-cols-3">
+        <div className="grid gap-10 md:grid-cols-4">
           {/* Brand */}
           <div>
             <Logo siteName={siteName} wordmarkClassName="text-base" />
@@ -63,6 +65,34 @@ export default function Footer({
                   Create an account
                 </Link>
               </li>
+            </ul>
+          </div>
+
+          {/* Follow us — official social media */}
+          <div>
+            <h3 className="text-sm font-bold uppercase tracking-wider text-slate-900">
+              Follow Us
+            </h3>
+            <p className="mt-4 text-sm leading-relaxed text-slate-500">
+              Join our community for the latest Free Fire IDs, deals and updates.
+            </p>
+            <SocialLinks className="mt-4" />
+            <ul className="mt-3 space-y-1 text-[11px] text-slate-400">
+              {SOCIAL_LINKS.map((s) => (
+                <li key={s.name} className="flex items-center gap-1.5">
+                  <svg width="3" height="3" viewBox="0 0 4 4" fill="currentColor" aria-hidden="true">
+                    <circle cx="2" cy="2" r="2" />
+                  </svg>
+                  <a
+                    href={s.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="transition-colors hover:text-brand-600"
+                  >
+                    {s.name}
+                  </a>
+                </li>
+              ))}
             </ul>
           </div>
 

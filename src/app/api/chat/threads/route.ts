@@ -55,7 +55,9 @@ export async function GET(_req: NextRequest) {
               ? `[Buy Request] ${r.last_message_body ?? ''}`
               : r.last_kind === 'sell_request'
                 ? `[Sell Request] ${r.last_message_body ?? ''}`
-                : r.last_message_body,
+                : r.last_kind === 'wallet_topup'
+                  ? `[Wallet Top-up] ${r.last_message_body ?? ''}`
+                  : r.last_message_body,
           fromAdmin: r.last_sender_role === 'admin',
           hasAttachment: r.last_has_attachment,
           at: r.last_message_at

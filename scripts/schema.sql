@@ -191,3 +191,80 @@ CREATE INDEX IF NOT EXISTS idx_chat_attachments_message ON chat_attachments (mes
 CREATE INDEX IF NOT EXISTS idx_messages_attachment ON messages (attachment_id) WHERE attachment_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_payverif_status ON payment_verifications (status, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_payaudit_attachment ON payment_audit_log (attachment_id, created_at);
+
+-- ============================================================
+-- SIDEBAR EXPANSION: WALLET / GIFT CARDS / WISHLIST
+-- ============================================================
+
+-- ---------- WALLET LEDGER (append-only; balance = SUM(amount)) ----------
+-- Money NEVER enters the wallet automatically: the only paths are
+--  - 'topup':        an admin VERIFIED a customer's top-up request
+--  - 'admin_credit': an authorized admin manually credited (audited)
+--  - 'admin_debit':  an authorized admin manually debited (audited)
+CREATE TABLE IF NOT EXISTS wallet_transactions (
+  id          SERIAL PRIMARY KEY,
+  user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  amount      INTEGER NOT NULL,              -- PKR, signed: +credit / -debit
+  kind        TEXT NOT NULL CHECK (kind IN ('topup', 'admin_credit', 'admin_debit')),
+  note        TEXT,
+  topup_id    INTEGER,                       -- set when kind = 'topup'
+  created_by  INTEGER REFERENCES users(id) ON DELETE SET NULL,  -- admin actor
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_wallet_tx_user ON wallet_transactions (user_id, created_at DESC);
+
+-- ---------- WALLET TOP-UP REQUESTS ----------
+-- Customer declares a JazzCash/EasyPaisa transfer using the SAME configured
+-- payment workflow as every other deal; an admin must verify the request
+-- (after checking the payment proof in the customer's chat thread) before
+-- any balance is credited. Nothing here is ever auto-confirmed.
+CREATE TABLE IF NOT EXISTS wallet_topups (
+  id          SERIAL PRIMARY KEY,
+  user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  amount      INTEGER NOT NULL CHECK (amount > 0),
+  method      TEXT NOT NULL CHECK (method IN ('jazzcash', 'easypaisa')),
+  sender_ref  TEXT NOT NULL,                 -- sender number / TRX ID declared by the customer
+  status      TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'verified', 'rejected')),
+  decided_by  INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  decided_at  TIMESTAMPTZ,
+  note        TEXT,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_wallet_topups_status ON wallet_topups (status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_wallet_topups_user ON wallet_topups (user_id, created_at DESC);
+
+-- ---------- GIFT CARDS (catalog + genuine code inventory) ----------
+-- The catalog only ever shows REAL stock: the "available" count is derived
+-- from unredeemed rows in gift_card_codes. Empty inventory means an empty
+-- catalog — never fake stock.
+CREATE TABLE IF NOT EXISTS gift_cards (
+  id          SERIAL PRIMARY KEY,
+  name        TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  price       INTEGER NOT NULL DEFAULT 0 CHECK (price >= 0),
+  active      BOOLEAN NOT NULL DEFAULT TRUE,
+  created_by  INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS gift_card_codes (
+  id          SERIAL PRIMARY KEY,
+  card_id     INTEGER NOT NULL REFERENCES gift_cards(id) ON DELETE CASCADE,
+  code        TEXT NOT NULL UNIQUE,          -- normalized (trimmed, uppercase)
+  status      TEXT NOT NULL DEFAULT 'available' CHECK (status IN ('available', 'redeemed', 'disabled')),
+  redeemed_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  redeemed_at TIMESTAMPTZ,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_gift_codes_card ON gift_card_codes (card_id, status);
+CREATE INDEX IF NOT EXISTS idx_gift_codes_redeemer ON gift_card_codes (redeemed_by) WHERE redeemed_by IS NOT NULL;
+
+-- ---------- WISHLIST (user-specific saved listings) ----------
+CREATE TABLE IF NOT EXISTS wishlist (
+  id          SERIAL PRIMARY KEY,
+  user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  listing_id  INTEGER NOT NULL REFERENCES listings(id) ON DELETE CASCADE,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (user_id, listing_id)
+);
+CREATE INDEX IF NOT EXISTS idx_wishlist_user ON wishlist (user_id, created_at DESC);

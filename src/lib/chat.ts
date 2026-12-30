@@ -1,6 +1,7 @@
 import { query } from './db';
 import { countActiveAdminSessions } from './auth';
 import { getSettings } from './settings';
+import { METHOD_LABEL } from './format';
 import type { PoolClient } from 'pg';
 
 export interface AdminStatus {
@@ -71,7 +72,7 @@ export async function pickAdminSenderId(): Promise<number | null> {
 /* customer's unread badge or the admin's inbox counters.              */
 /* ------------------------------------------------------------------ */
 
-export type ChatNotificationKind = 'sell_request' | 'buy_request';
+export type ChatNotificationKind = 'sell_request' | 'buy_request' | 'wallet_topup';
 
 /** Any query runner with a pg-compatible query(): the pool client or an open transaction. */
 type QueryFn = Pick<PoolClient, 'query'>;
@@ -109,8 +110,31 @@ export function buildBuyNotificationBody(
   ].join('\n');
 }
 
+export function buildTopupNotificationBody(
+  customer: { id: number; username: string },
+  topup: { id: number; amount: number; method: string; sender_ref: string }
+): string {
+  return [
+    'NEW WALLET TOP-UP REQUEST!',
+    '',
+    `Request ID: #${topup.id}`,
+    `Customer Name: ${customer.username}`,
+    `Customer ID: ${customer.id}`,
+    `Amount: PKR ${topup.amount.toLocaleString('en-PK')}`,
+    `Method: ${METHOD_LABEL[topup.method] ?? topup.method}`,
+    `Sender / TRX reference: ${topup.sender_ref}`,
+    '',
+    'Verify the payment proof in this conversation, then approve or reject',
+    'the request in Admin Dashboard > Wallet. Nothing is credited automatically.'
+  ].join('\n');
+}
+
 /**
  * Insert an automated admin notification into a customer's thread.
+ * listingId may be null for non-listing notifications (e.g. wallet top-up
+ * requests) — those rows fall outside the partial unique index, so every
+ * request produces its own notification and dedupe is guaranteed by the
+ * one-request-one-insert API flow itself.
  * Returns true when inserted, false when it already existed (duplicate
  * suppressed by the unique index). Safe inside a transaction.
  */
@@ -120,7 +144,7 @@ export async function insertChatNotification(
     customerId: number;
     adminSenderId: number;
     kind: ChatNotificationKind;
-    listingId: number;
+    listingId: number | null;
     body: string;
   }
 ): Promise<boolean> {
@@ -133,4 +157,21 @@ export async function insertChatNotification(
     [opts.customerId, opts.adminSenderId, opts.body, opts.kind, opts.listingId]
   );
   return (result.rowCount ?? 0) > 0;
+}
+
+/**
+ * Insert a visible admin message into a customer's thread (used for wallet
+ * top-up verify/reject outcomes). Unlike system notifications this is a
+ * normal message: it intentionally counts towards the customer's unread
+ * badge so the customer notices the decision.
+ */
+export async function insertAdminThreadMessage(
+  qf: QueryFn,
+  opts: { customerId: number; adminSenderId: number; body: string }
+): Promise<void> {
+  await qf.query(
+    `INSERT INTO messages (customer_id, sender_role, sender_id, body, is_auto_reply)
+     VALUES ($1, 'admin', $2, $3, FALSE)`,
+    [opts.customerId, opts.adminSenderId, opts.body]
+  );
 }

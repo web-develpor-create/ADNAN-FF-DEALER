@@ -142,6 +142,79 @@ export const reportCreateSchema = z.object({
   details: z.string().trim().max(500).optional().or(z.literal(''))
 });
 
+/* ---------------- Wallet ---------------- */
+
+export const walletTopupSchema = z.object({
+  amount: z.coerce
+    .number({ message: 'Amount is required' })
+    .int('Amount must be a whole number of PKR')
+    .min(100, 'Minimum top-up is PKR 100')
+    .max(500_000, 'Top-up cannot exceed PKR 500,000'),
+  method: z.enum(['jazzcash', 'easypaisa'], { message: 'Please select a payment method' }),
+  sender_ref: z
+    .string()
+    .trim()
+    .min(4, 'Enter the sender number or transaction ID (min 4 characters)')
+    .max(100, 'Reference is too long')
+});
+
+export const walletAdjustSchema = z.object({
+  userId: z.coerce.number().int().positive('Select a user'),
+  amount: z.coerce
+    .number({ message: 'Amount is required' })
+    .int('Amount must be a whole number of PKR')
+    .refine((v) => v !== 0, 'Amount cannot be zero'),
+  note: z.string().trim().min(3, 'Add a short reason (min 3 characters)').max(300)
+});
+
+export const topupDecisionSchema = z.object({
+  action: z.enum(['verify', 'reject'], { message: 'Action must be verify or reject' }),
+  note: z.string().trim().max(300).optional().or(z.literal(''))
+});
+
+/* ---------------- Gift cards ---------------- */
+
+export const giftCardCreateSchema = z.object({
+  name: z.string().trim().min(3, 'Card name must be at least 3 characters').max(80),
+  description: z.string().trim().max(500).optional().or(z.literal('')),
+  price: z.coerce
+    .number({ message: 'Price is required' })
+    .int('Price must be a whole number of PKR')
+    .min(0, 'Price cannot be negative')
+    .max(5_000_000, 'Price cannot exceed PKR 5,000,000')
+});
+
+export const giftCardUpdateSchema = z.object({
+  active: z.boolean().optional(),
+  name: z.string().trim().min(3).max(80).optional(),
+  description: z.string().trim().max(500).optional().or(z.literal('')),
+  price: z.coerce.number().int().min(0).max(5_000_000).optional()
+});
+
+export const giftCardCodesSchema = z.object({
+  codes: z
+    .string()
+    .trim()
+    .min(3, 'Paste at least one code')
+    .max(20_000, 'Too many codes at once (max ~1000 lines)')
+});
+
+export const giftRedeemSchema = z.object({
+  code: z.string().trim().min(3, 'Enter a gift card code').max(120)
+});
+
+/* ---------------- Account ---------------- */
+
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1, 'Current password is required').max(72),
+  newPassword: z
+    .string()
+    .min(8, 'Password must be at least 8 characters')
+    .max(72, 'Password must be at most 72 characters')
+    .regex(/[a-zA-Z]/, 'Password must contain at least one letter')
+    .regex(/[0-9]/, 'Password must contain at least one number')
+});
+
 /** Flatten a ZodError into a single user-friendly message. */
 export function firstZodError(error: z.ZodError): string {
   const issue = error.issues[0];

@@ -17,8 +17,113 @@ interface Stats {
   total_views: number;
 }
 
-export default async function AdminOverviewPage() {
-  const [totals, chat, payments, verifications, reports, trend, adminStatus, latest, me] = await Promise.all([
+export default async function DashboardPage() {
+  const me = await getSessionUser();
+  if (me?.role === 'admin') return <AdminOverview username={me.username} />;
+  return <CustomerOverview username={me?.username ?? 'Customer'} />;
+}
+
+/* ------------------------------------------------------------------ */
+/* Shared GamerCave-style welcome header                               */
+/* ------------------------------------------------------------------ */
+function greetingFor(): { greeting: string; today: string } {
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? 'Good Morning' : hour < 18 ? 'Good Afternoon' : 'Good Evening';
+  const today = new Date().toLocaleDateString('en-US', {
+    weekday: 'long',
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric'
+  });
+  return { greeting, today };
+}
+
+function WelcomeCard({
+  username,
+  badge,
+  badgeClasses,
+  actions
+}: {
+  username: string;
+  badge: string;
+  badgeClasses: string;
+  actions: React.ReactNode;
+}) {
+  const { greeting, today } = greetingFor();
+  return (
+    <div className="card-lift flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-line bg-surface p-5 shadow-card">
+      <div className="flex min-w-0 items-center gap-4">
+        <span className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-500 to-brand-700 text-lg font-black text-white shadow-md">
+          {(username ?? 'A').charAt(0).toUpperCase()}
+          <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-surface bg-emerald-500" />
+        </span>
+        <div className="min-w-0">
+          <h1 className="flex flex-wrap items-center gap-2 text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">
+            {greeting}, {username}!
+            <span
+              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide ${badgeClasses}`}
+            >
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" />
+              </svg>
+              {badge}
+            </span>
+          </h1>
+          <p className="mt-1 flex items-center gap-1.5 text-xs text-slate-400">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="18" rx="2" />
+              <path d="M16 2v4M8 2v4M3 10h18" />
+            </svg>
+            {today}
+          </p>
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">{actions}</div>
+    </div>
+  );
+}
+
+function StatCard({
+  label,
+  value,
+  sub,
+  href,
+  tile,
+  icon
+}: {
+  label: string;
+  value: string | number;
+  sub?: string;
+  href: string;
+  tile: string;
+  icon: string;
+}) {
+  return (
+    <Link
+      href={href}
+      className="card-lift flex items-center gap-3.5 rounded-2xl border border-line bg-surface p-4 shadow-card"
+    >
+      <span className={`tile h-12 w-12 ${tile}`}>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d={icon} />
+        </svg>
+      </span>
+      <span className="min-w-0">
+        <span className="block text-2xl font-black leading-tight text-slate-900">{value}</span>
+        <span className="block truncate text-[11px] font-bold uppercase tracking-wider text-slate-400">
+          {label}
+        </span>
+        {sub && <span className="block truncate text-[11px] text-slate-400">{sub}</span>}
+      </span>
+    </Link>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* ADMIN OVERVIEW (unchanged behavior, real admin data)                */
+/* ------------------------------------------------------------------ */
+async function AdminOverview({ username }: { username: string }) {
+  const [totals, chat, payments, verifications, reports, trend, adminStatus, latest] = await Promise.all([
     query<Stats>(
       `SELECT
          (SELECT COUNT(*)::int FROM users WHERE role = 'user') AS total_users,
@@ -61,24 +166,13 @@ export default async function AdminOverviewPage() {
       `SELECT l.public_id, l.title, l.price, l.listing_type, l.status, l.created_at, u.username
        FROM listings l JOIN users u ON u.id = l.user_id
        ORDER BY l.created_at DESC LIMIT 6`
-    ),
-    getSessionUser()
+    )
   ]);
 
   const s = totals.rows[0];
   const c = chat.rows[0];
   const p = payments.rows[0];
   const maxTrend = Math.max(1, ...trend.rows.map((r) => r.n));
-
-  /* GamerCave-style welcome header — greeting by time of day, real date */
-  const hour = new Date().getHours();
-  const greeting = hour < 12 ? 'Good Morning' : hour < 18 ? 'Good Afternoon' : 'Good Evening';
-  const today = new Date().toLocaleDateString('en-US', {
-    weekday: 'long',
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric'
-  });
 
   const cards = [
     { label: 'Total users', value: s.total_users, sub: `${s.banned_users} banned`, href: '/dashboard/users', tile: 'tile-blue', icon: 'M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm14 10v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75' },
@@ -92,86 +186,49 @@ export default async function AdminOverviewPage() {
 
   return (
     <div className="animate-fade-in">
-      {/* Welcome header — GamerCave-style greeting card */}
-      <div className="card-lift flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-line bg-surface p-5 shadow-card">
-        <div className="flex min-w-0 items-center gap-4">
-          <span className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-500 to-brand-700 text-lg font-black text-white shadow-md">
-            {(me?.username ?? 'A').charAt(0).toUpperCase()}
-            <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-surface bg-emerald-500" />
-          </span>
-          <div className="min-w-0">
-            <h1 className="flex flex-wrap items-center gap-2 text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">
-              {greeting}, {me?.username ?? 'Admin'}!
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/12 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-emerald-600">
-                <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" />
-                </svg>
-                Administrator
-              </span>
-            </h1>
-            <p className="mt-1 flex items-center gap-1.5 text-xs text-slate-400">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <rect x="3" y="4" width="18" height="18" rx="2" />
-                <path d="M16 2v4M8 2v4M3 10h18" />
-              </svg>
-              {today}
-            </p>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <span
-            className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-bold ${
-              adminStatus.online
-                ? 'bg-emerald-500/12 text-emerald-600 ring-1 ring-emerald-200'
-                : 'bg-slate-100 text-slate-500 ring-1 ring-slate-200'
-            }`}
-          >
+      <WelcomeCard
+        username={username}
+        badge="Administrator"
+        badgeClasses="bg-emerald-500/12 text-emerald-600"
+        actions={
+          <>
             <span
-              className={`h-2 w-2 rounded-full ${
-                adminStatus.online ? 'animate-pulse-soft bg-emerald-500' : 'bg-slate-400'
+              className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-bold ${
+                adminStatus.online
+                  ? 'bg-emerald-500/12 text-emerald-600 ring-1 ring-emerald-200'
+                  : 'bg-slate-100 text-slate-500 ring-1 ring-slate-200'
               }`}
-            />
-            Admin {adminStatus.online ? 'online' : 'offline'}
-          </span>
-          <Link
-            href="/dashboard/chat"
-            className="glow-accent inline-flex items-center gap-2 rounded-full bg-brand-600 px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-brand-700"
-          >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M21 12a8 8 0 1 0-3.5 6.6L21 21l-1.2-3.4A7.97 7.97 0 0 0 21 12Z" />
-            </svg>
-            Chat Inbox
-          </Link>
-          <Link
-            href="/dashboard/listings"
-            className="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-4 py-2 text-sm font-bold text-slate-700 transition-colors hover:border-brand-300 hover:text-brand-700"
-          >
-            Manage Listings
-          </Link>
-        </div>
-      </div>
+            >
+              <span
+                className={`h-2 w-2 rounded-full ${
+                  adminStatus.online ? 'animate-pulse-soft bg-emerald-500' : 'bg-slate-400'
+                }`}
+              />
+              Admin {adminStatus.online ? 'online' : 'offline'}
+            </span>
+            <Link
+              href="/dashboard/chat"
+              className="glow-accent inline-flex items-center gap-2 rounded-full bg-brand-600 px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-brand-700"
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M21 12a8 8 0 1 0-3.5 6.6L21 21l-1.2-3.4A7.97 7.97 0 0 0 21 12Z" />
+              </svg>
+              Chat Inbox
+            </Link>
+            <Link
+              href="/dashboard/listings"
+              className="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-4 py-2 text-sm font-bold text-slate-700 transition-colors hover:border-brand-300 hover:text-brand-700"
+            >
+              Manage Listings
+            </Link>
+          </>
+        }
+      />
 
       {/* Stat cards */}
       <div className="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
         {cards.map((card) => (
-          <Link
-            key={card.label}
-            href={card.href}
-            className="card-lift flex items-center gap-3.5 rounded-2xl border border-line bg-surface p-4 shadow-card"
-          >
-            <span className={`tile h-12 w-12 ${card.tile}`}>
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d={card.icon} />
-              </svg>
-            </span>
-            <span className="min-w-0">
-              <span className="block text-2xl font-black leading-tight text-slate-900">{card.value}</span>
-              <span className="block truncate text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                {card.label}
-              </span>
-              <span className="block truncate text-[11px] text-slate-400">{card.sub}</span>
-            </span>
-          </Link>
+          <StatCard key={card.label} {...card} />
         ))}
       </div>
 
@@ -262,6 +319,161 @@ export default async function AdminOverviewPage() {
                 <span className="hidden text-xs text-slate-400 sm:block">@{l.username}</span>
                 <span className="text-sm font-bold text-brand-700">{formatPKR(l.price)}</span>
                 <span className="w-16 text-right text-[11px] text-slate-400">{timeAgo(l.created_at)}</span>
+              </Link>
+            ))
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* CUSTOMER OVERVIEW — every number is the signed-in customer's OWN    */
+/* real data: their buy requests, their wallet ledger, their wishlist.  */
+/* ------------------------------------------------------------------ */
+async function CustomerOverview({ username }: { username: string }) {
+  const me = await getSessionUser();
+  const userId = me?.id ?? 0;
+
+  const [orders, wallet, wishlist, unread, recentOrders] = await Promise.all([
+    query<{ n: number }>(
+      `SELECT COUNT(*)::int AS n FROM messages
+       WHERE customer_id = $1 AND kind = 'buy_request'`,
+      [userId]
+    ),
+    query<{ total: number }>(
+      'SELECT COALESCE(SUM(amount), 0)::int AS total FROM wallet_transactions WHERE user_id = $1',
+      [userId]
+    ),
+    query<{ n: number }>(
+      `SELECT COUNT(*)::int AS n
+       FROM wishlist w JOIN listings l ON l.id = w.listing_id
+       WHERE w.user_id = $1 AND l.status != 'removed'`,
+      [userId]
+    ),
+    query<{ n: number }>(
+      `SELECT COUNT(*)::int AS n FROM messages
+       WHERE customer_id = $1 AND sender_role = 'admin' AND read_at IS NULL`,
+      [userId]
+    ),
+    query<{ public_id: string; title: string; price: number; status: string; requested_at: Date }>(
+      `SELECT l.public_id, l.title, l.price, l.status, m.created_at AS requested_at
+       FROM messages m JOIN listings l ON l.id = m.listing_id
+       WHERE m.customer_id = $1 AND m.kind = 'buy_request'
+       ORDER BY m.created_at DESC LIMIT 3`,
+      [userId]
+    )
+  ]);
+
+  return (
+    <div className="animate-fade-in">
+      <WelcomeCard
+        username={username}
+        badge="Customer"
+        badgeClasses="bg-brand-500/12 text-brand-600"
+        actions={
+          <>
+            <Link
+              href="/listings"
+              className="glow-accent inline-flex items-center gap-2 rounded-full bg-brand-600 px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-brand-700"
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M4 6h16M4 12h16M4 18h10" />
+              </svg>
+              Browse IDs
+            </Link>
+            <Link
+              href="/dashboard/wallet"
+              className="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-4 py-2 text-sm font-bold text-slate-700 transition-colors hover:border-brand-300 hover:text-brand-700"
+            >
+              Top Up Wallet
+            </Link>
+          </>
+        }
+      />
+
+      {/* Real customer stats */}
+      <div className="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <StatCard
+          label="My Orders"
+          value={orders.rows[0].n}
+          sub="buy requests sent"
+          href="/dashboard/orders"
+          tile="tile-blue"
+          icon="M6 2 4 6v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6l-2-4H6ZM4 6h16M16 10a4 4 0 0 1-8 0"
+        />
+        <StatCard
+          label="Wallet balance"
+          value={formatPKR(wallet.rows[0].total)}
+          sub="verified funds only"
+          href="/dashboard/wallet"
+          tile="tile-green"
+          icon="M3 7h18a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Zm0 4h18M16 15h2"
+        />
+        <StatCard
+          label="Wishlist"
+          value={wishlist.rows[0].n}
+          sub="saved listings"
+          href="/dashboard/wishlist"
+          tile="tile-rose"
+          icon="M12 21s-8-4.6-10-9.5C.7 8 2.6 4.5 6.2 4.5c2.3 0 4.2 1.3 5.8 3.3 1.6-2 3.5-3.3 5.8-3.3 3.6 0 5.5 3.5 4.2 7-2 4.9-10 9.5-10 9.5Z"
+        />
+        <StatCard
+          label="Unread replies"
+          value={unread.rows[0].n}
+          sub="from admin chat"
+          href="/chat"
+          tile="tile-violet"
+          icon="M21 12a8 8 0 1 0-3.5 6.6L21 21l-1.2-3.4A7.97 7.97 0 0 0 21 12Z"
+        />
+      </div>
+
+      {/* Recent orders */}
+      <div className="mt-6 rounded-2xl border border-slate-100 bg-surface shadow-card">
+        <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+          <h2 className="text-sm font-bold uppercase tracking-wider text-slate-400">Recent orders</h2>
+          <Link href="/dashboard/orders" className="text-xs font-bold text-brand-600 hover:underline">
+            View all
+          </Link>
+        </div>
+        <div className="divide-y divide-slate-50">
+          {recentOrders.rows.length === 0 ? (
+            <div className="px-5 py-10 text-center">
+              <p className="text-sm font-semibold text-slate-600">No orders yet</p>
+              <p className="mt-1 text-xs text-slate-400">
+                Browse the marketplace and request an ID — it will appear here.
+              </p>
+              <Link
+                href="/listings"
+                className="mt-4 inline-block rounded-xl bg-brand-600 px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-brand-700"
+              >
+                Browse Free Fire IDs
+              </Link>
+            </div>
+          ) : (
+            recentOrders.rows.map((o) => (
+              <Link
+                key={o.public_id}
+                href={`/listings/${o.public_id}`}
+                className="flex items-center gap-3 px-5 py-3 transition-colors hover:bg-slate-50"
+              >
+                <span
+                  className={`rounded-md px-2 py-1 text-[10px] font-bold uppercase ${
+                    o.status === 'sold'
+                      ? 'bg-emerald-500/12 text-emerald-500'
+                      : o.status === 'published'
+                        ? 'bg-brand-500/12 text-brand-600'
+                        : 'bg-slate-100 text-slate-500'
+                  }`}
+                >
+                  {o.status === 'sold' ? 'completed' : o.status === 'published' ? 'in progress' : o.status}
+                </span>
+                <span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-800">
+                  {o.title}
+                </span>
+                <span className="text-sm font-bold text-brand-700">{formatPKR(o.price)}</span>
+                <span className="w-16 text-right text-[11px] text-slate-400">{timeAgo(o.requested_at)}</span>
               </Link>
             ))
           )}

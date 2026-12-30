@@ -437,6 +437,12 @@ async function main() {
 
   console.log('\n== 8b. Admin payment settings (JazzCash / EasyPaisa / holder) ==');
   {
+    // Ensure the "unset" precondition holds regardless of earlier runs
+    // (section 14 configures JazzCash again for wallet top-ups).
+    await admin.req('/api/admin/settings', {
+      method: 'PUT',
+      body: { jazzcash_number: '', easypaisa_number: '', account_holder_name: '' }
+    });
     const pageHtmlBefore = await fetch(`${BASE}/listings/${listingPublicId}`).then((r) => r.text());
     check('payment numbers hidden on listing page while unset', !pageHtmlBefore.includes('03001234567') && !pageHtmlBefore.includes('03458765432'));
 
@@ -818,6 +824,211 @@ async function main() {
 
     const sellerMe = await seller.req('/api/auth/me');
     check('receipt notification does not inflate customer badge', sellerMe.data.unreadCount === 0, `got ${sellerMe.data.unreadCount}`);
+  }
+
+  console.log('\n== 14. Sidebar expansion: wallet / gift cards / wishlist / orders / social ==');
+  {
+    const pageText = (res) => new TextDecoder().decode(res.data);
+
+    // ---- A. guest gates ----
+    const guestWallet = await guest.req('/api/wallet');
+    check('guest wallet API rejected (401)', guestWallet.status === 401);
+    const guestTopup = await guest.req('/api/wallet/topup', { method: 'POST', body: { amount: 500, method: 'jazzcash', sender_ref: '03001234567' } });
+    check('guest top-up rejected (401)', guestTopup.status === 401);
+    const guestCatalog = await guest.req('/api/gift-cards');
+    check('guest gift catalog rejected (401)', guestCatalog.status === 401);
+    const guestRedeem = await guest.req('/api/gift-cards/redeem', { method: 'POST', body: { code: 'GC-AAAA1111' } });
+    check('guest redemption rejected (401)', guestRedeem.status === 401);
+    const guestWishAdd = await guest.req('/api/wishlist/1', { method: 'POST' });
+    check('guest wishlist add rejected (401)', guestWishAdd.status === 401);
+    const guestWalletPage = await guest.req('/dashboard/wallet');
+    check('guest dashboard page redirects to login (307)', guestWalletPage.status === 307);
+
+    // ---- B. customer permission gates ----
+    const custAdjust = await customer.req('/api/admin/wallet/adjust', { method: 'POST', body: { userId: 999999, amount: 100, note: 'self credit attempt' } });
+    check('customer cannot adjust any wallet (403)', custAdjust.status === 403);
+    const custAdminWallet = await customer.req('/api/admin/wallet');
+    check('customer cannot read admin wallet overview (403)', custAdminWallet.status === 403);
+    const custGiftAdmin = await customer.req('/api/admin/gift-cards', { method: 'POST', body: { name: 'Hack Card', price: 0 } });
+    check('customer cannot create gift cards (403)', custGiftAdmin.status === 403);
+    const custAdminPage = await customer.req('/dashboard/users');
+    check('customer redirected from admin users page (307)', custAdminPage.status === 307);
+    const custAdminWalletPage = await customer.req('/dashboard/wallet/admin');
+    check('customer redirected from admin wallet page (307)', custAdminWalletPage.status === 307);
+
+    // ---- C. wallet: unconfigured method rejected, then admin configures ----
+    const custWallet0 = await customer.req('/api/wallet');
+    check('customer wallet starts at zero with empty ledger', custWallet0.status === 200 && custWallet0.data.balance === 0 && custWallet0.data.transactions.length === 0);
+    const topupUnconf = await customer.req('/api/wallet/topup', { method: 'POST', body: { amount: 500, method: 'jazzcash', sender_ref: '03001234567' } });
+    check('top-up rejected while JazzCash is unconfigured (400)', topupUnconf.status === 400, JSON.stringify(topupUnconf.data));
+    const confPut = await admin.req('/api/admin/settings', { method: 'PUT', body: { jazzcash_number: '03001234567' } });
+    check('admin configures JazzCash for top-ups', confPut.status === 200);
+
+    // ---- D. top-up request -> admin verify -> credited exactly once ----
+    const meC = await customer.req('/api/auth/me');
+    const custId = meC.data.user.id;
+    const topup = await customer.req('/api/wallet/topup', { method: 'POST', body: { amount: 500, method: 'jazzcash', sender_ref: '03001234567' } });
+    check('customer top-up request created (pending)', topup.status === 200 && topup.data.status === 'pending', JSON.stringify(topup.data));
+    const custThread = await admin.req(`/api/chat/messages?customerId=${custId}&after=0`);
+    const topupNotif = custThread.data.messages.find((m) => m.kind === 'wallet_topup');
+    check('top-up notification delivered to the admin chat thread', topupNotif !== undefined);
+    check('top-up notification body matches required format', Boolean(
+      topupNotif &&
+        topupNotif.body.startsWith('NEW WALLET TOP-UP REQUEST!') &&
+        topupNotif.body.includes(`Customer Name: ${CUSTOMER.username}`) &&
+        topupNotif.body.includes('Amount: PKR 500') &&
+        topupNotif.body.includes('Method: JazzCash') &&
+        topupNotif.body.includes('Nothing is credited automatically')
+    ), JSON.stringify(topupNotif?.body));
+    check('top-up notification does not inflate customer badge', (await customer.req('/api/auth/me')).data.unreadCount === 0);
+
+    const adminOverview = await admin.req('/api/admin/wallet');
+    const pendingOne = adminOverview.data.pendingTopups.find((t) => t.id === topup.data.topupId);
+    check('admin overview lists the pending top-up', Boolean(pendingOne) && pendingOne.amount === 500);
+
+    const custVerify = await customer.req(`/api/admin/wallet/topup/${topup.data.topupId}`, { method: 'POST', body: { action: 'verify' } });
+    check('customer cannot verify top-ups (403)', custVerify.status === 403);
+
+    const verify = await admin.req(`/api/admin/wallet/topup/${topup.data.topupId}`, { method: 'POST', body: { action: 'verify', note: 'proof checked in chat' } });
+    check('admin verifies top-up, wallet credited to exactly 500', verify.status === 200 && verify.data.balance === 500, JSON.stringify(verify.data));
+    const reVerify = await admin.req(`/api/admin/wallet/topup/${topup.data.topupId}`, { method: 'POST', body: { action: 'verify' } });
+    check('double verification prevented (409)', reVerify.status === 409);
+    const custWallet1 = await customer.req('/api/wallet');
+    check('ledger shows exactly one verified top-up entry', custWallet1.data.balance === 500 && custWallet1.data.transactions.length === 1 && custWallet1.data.transactions[0].kind === 'topup');
+
+    // ---- E. rejection credits nothing ----
+    const topup2 = await customer.req('/api/wallet/topup', { method: 'POST', body: { amount: 250, method: 'jazzcash', sender_ref: '03001234567' } });
+    check('second top-up request created', topup2.status === 200);
+    const reject = await admin.req(`/api/admin/wallet/topup/${topup2.data.topupId}`, { method: 'POST', body: { action: 'reject', note: 'no proof received' } });
+    check('admin rejects top-up — nothing credited', reject.status === 200);
+    const custWallet2 = await customer.req('/api/wallet');
+    check('balance unchanged after rejection (still 500)', custWallet2.data.balance === 500);
+    const doubleDecide = await admin.req(`/api/admin/wallet/topup/${topup2.data.topupId}`, { method: 'POST', body: { action: 'reject' } });
+    check('re-deciding a rejected top-up prevented (409)', doubleDecide.status === 409);
+
+    // ---- F. admin manual adjustments (audited, overdraw-protected) ----
+    const selfAdjust = await customer.req('/api/admin/wallet/adjust', { method: 'POST', body: { userId: custId, amount: 99999, note: 'attempt to credit own wallet' } });
+    check('customers can never modify any wallet balance (403)', selfAdjust.status === 403);
+    const credit = await admin.req('/api/admin/wallet/adjust', { method: 'POST', body: { userId: custId, amount: 200, note: 'promo bonus' } });
+    check('admin credit updates balance to 700', credit.status === 200 && credit.data.balance === 700);
+    const overdraw = await admin.req('/api/admin/wallet/adjust', { method: 'POST', body: { userId: custId, amount: -1000, note: 'overdraw attempt' } });
+    check('admin debit cannot overdraw (400)', overdraw.status === 400);
+    const debit = await admin.req('/api/admin/wallet/adjust', { method: 'POST', body: { userId: custId, amount: -100, note: 'correction' } });
+    check('admin debit updates balance to 600', debit.status === 200 && debit.data.balance === 600);
+    const adminMe = await admin.req('/api/auth/me');
+    const adjustAdminTarget = await admin.req('/api/admin/wallet/adjust', { method: 'POST', body: { userId: adminMe.data.user.id, amount: 100, note: 'admin account target' } });
+    check('admin cannot credit an admin account (404)', adjustAdminTarget.status === 404);
+    const sellerWallet = await seller.req('/api/wallet');
+    check('wallet ledger is user-specific (seller sees zero)', sellerWallet.data.balance === 0 && sellerWallet.data.transactions.length === 0);
+    const txPage = await customer.req('/dashboard/transactions');
+    check('transactions page renders the real ledger', txPage.status === 200 && pageText(txPage).includes('Admin credit'));
+
+    // ---- G. gift cards: genuine inventory + exactly-once redemption ----
+    const runCodeA = `GC-${suffix.toUpperCase()}AA01`;
+    const runCodeB = `GC-${suffix.toUpperCase()}BB02`;
+    const createCard = await admin.req('/api/admin/gift-cards', { method: 'POST', body: { name: `FF Diamonds Starter ${suffix}`, description: 'Small diamond pack', price: 1500 } });
+    check('admin creates a gift card', createCard.status === 201, JSON.stringify(createCard.data));
+    const cardId = createCard.data.id;
+    const addCodes = await admin.req(`/api/admin/gift-cards/${cardId}/codes`, { method: 'POST', body: { codes: `${runCodeA}\n${runCodeB}\n${runCodeB.toLowerCase()}` } });
+    check('codes normalized: 2 inserted, 1 duplicate skipped', addCodes.status === 200 && addCodes.data.inserted === 2 && addCodes.data.duplicates === 1, JSON.stringify(addCodes.data));
+    const custCatalog = await customer.req('/api/gift-cards');
+    const thisCard = custCatalog.data.cards.find((c) => c.id === cardId);
+    check('customer catalog shows real stock (2) and price', Boolean(thisCard) && thisCard.available === 2 && thisCard.price === 1500);
+
+    const redeem1 = await customer.req('/api/gift-cards/redeem', { method: 'POST', body: { code: runCodeA } });
+    check('valid redemption succeeds with card details', redeem1.status === 200 && redeem1.data.card.name.includes('FF Diamonds Starter'), JSON.stringify(redeem1.data));
+    const redeemDup = await customer.req('/api/gift-cards/redeem', { method: 'POST', body: { code: runCodeA } });
+    check('duplicate redemption prevented (409)', redeemDup.status === 409);
+    const redeemOther = await seller.req('/api/gift-cards/redeem', { method: 'POST', body: { code: runCodeA } });
+    check('redeemed code rejected for another user too (409)', redeemOther.status === 409);
+    const redeemLower = await customer.req('/api/gift-cards/redeem', { method: 'POST', body: { code: runCodeB.toLowerCase() } });
+    check('case-insensitive redemption works', redeemLower.status === 200);
+    const redeemBad = await customer.req('/api/gift-cards/redeem', { method: 'POST', body: { code: 'GC-ZZZZ9999' } });
+    check('unknown code rejected (404)', redeemBad.status === 404);
+    const custCatalogAfter = await customer.req('/api/gift-cards');
+    check('sold-out card disappears from catalog (never fake stock)', !custCatalogAfter.data.cards.some((c) => c.id === cardId));
+    const adminCards = await admin.req('/api/admin/gift-cards');
+    check('admin inventory shows both codes redeemed', adminCards.data.cards.some((c) => c.id === cardId && c.redeemed === 2));
+    const adminGiftPage = await admin.req('/dashboard/gift-cards');
+    const adminGiftHtml = pageText(adminGiftPage);
+    check('admin inventory records who redeemed (audit)', adminGiftPage.status === 200 && adminGiftHtml.includes(runCodeA) && adminGiftHtml.includes(`@${CUSTOMER.username}`));
+    const custRedeemPage = await customer.req('/dashboard/redeem');
+    check('customer redeem page shows own redemption history', custRedeemPage.status === 200 && pageText(custRedeemPage).includes(runCodeA));
+
+    // ---- H. wishlist ----
+    const adminListings = await admin.req('/api/admin/listings');
+    const wishListing = adminListings.data.listings.find((l) => l.public_id === listingPublicId) ?? adminListings.data.listings[0];
+    const detailPageBefore = await customer.req(`/listings/${wishListing.public_id}`);
+    check('listing detail renders the wishlist heart (unsaved)', detailPageBefore.status === 200 && pageText(detailPageBefore).includes('Save to wishlist'));
+    const wishAdd = await customer.req(`/api/wishlist/${wishListing.id}`, { method: 'POST' });
+    check('wishlist add succeeds', wishAdd.status === 200 && wishAdd.data.duplicate === false);
+    const wishAddDup = await customer.req(`/api/wishlist/${wishListing.id}`, { method: 'POST' });
+    check('wishlist add is idempotent (duplicate flag)', wishAddDup.status === 200 && wishAddDup.data.duplicate === true);
+    const wishList = await customer.req('/api/wishlist');
+    check('wishlist GET shows the saved listing', wishList.data.items.some((i) => i.listing_id === wishListing.id));
+    const sellerWish = await seller.req('/api/wishlist');
+    check('wishlist is user-specific (seller sees none)', sellerWish.data.items.length === 0);
+    const detailPageAfter = await customer.req(`/listings/${wishListing.public_id}`);
+    check('heart flips to Remove after saving (server-rendered state)', detailPageAfter.status === 200 && pageText(detailPageAfter).includes('Remove from wishlist'));
+    const wishPage = await customer.req('/dashboard/wishlist');
+    const savedPublicId = wishList.data.items[0]?.public_id ?? '';
+    check('wishlist page renders the saved listing', wishPage.status === 200 && savedPublicId && pageText(wishPage).includes(savedPublicId));
+    const wishRemove = await customer.req(`/api/wishlist/${wishListing.id}`, { method: 'DELETE' });
+    check('wishlist remove succeeds', wishRemove.status === 200);
+    const wishListAfter = await customer.req('/api/wishlist');
+    check('wishlist empty after removal', wishListAfter.data.items.length === 0);
+
+    // ---- I. orders (real buy-request records) ----
+    const sellerOrdersPage = await seller.req('/dashboard/orders');
+    check('buyer sees own order from the buy request', sellerOrdersPage.status === 200 && pageText(sellerOrdersPage).includes(listingPublicId));
+    const adminOrdersPage = await admin.req('/dashboard/orders');
+    check('admin sees all orders with the customer name', adminOrdersPage.status === 200 && pageText(adminOrdersPage).includes(listingPublicId) && pageText(adminOrdersPage).includes(`@${CUSTOMER2.username}`));
+    const custOrdersPage = await customer.req('/dashboard/orders');
+    check('customer with no orders sees an honest empty state', custOrdersPage.status === 200 && pageText(custOrdersPage).includes('No orders yet'));
+
+    // ---- J. customer sidebar + social ----
+    const custDash = await customer.req('/dashboard');
+    const dashHtml = pageText(custDash);
+    check('customer dashboard renders (200)', custDash.status === 200);
+    check('customer sidebar groups present (Quick Access/Browse/Sell)', dashHtml.includes('Quick Access') && dashHtml.includes('Browse') && dashHtml.includes('Sell'));
+    check('customer sidebar has all requested items', ['Dashboard', 'Transactions', 'My Orders', 'My Chats', 'My Vault / Wallet', 'Gift Cards', 'Redeem Gift Card', 'Settings', 'Wishlist', 'All Free Fire IDs'].every((t) => dashHtml.includes(t)));
+    check('no Disputes item (no working disputes implementation exists)', !dashHtml.includes('Disputes'));
+    check('admin-only items hidden from the customer sidebar', !dashHtml.includes('Chat Inbox'));
+    check('customer sidebar bottom shows the 4 official social links', ['tiktok.com/@adnandealer89', 'youtube.com/@adnansmm_pro', 'facebook.com/profile.php?id=61578850007226', 'instagram.com/elitehub6349'].every((u) => dashHtml.includes(u)));
+    check('customer dashboard stats are user-specific', dashHtml.includes('My Orders') && dashHtml.includes('Wallet balance'));
+    const adminDash = await admin.req('/dashboard');
+    const adminDashHtml = pageText(adminDash);
+    check('admin shell unchanged (all admin items)', ['Chat Inbox', 'Payments', 'Reports', 'Settings', 'Administrator'].every((t) => adminDashHtml.includes(t)));
+
+    // ---- K. social media in the public footer ----
+    const home = await guest.req('/');
+    const homeHtml = pageText(home);
+    check('footer Follow Us section present', homeHtml.includes('Follow Us'));
+    check('all four official social links in the footer', [
+      'https://www.tiktok.com/@adnandealer89',
+      'https://youtube.com/@adnansmm_pro?si=cDhIWxNmLj4KRj0m',
+      'https://www.facebook.com/profile.php?id=61578850007226',
+      'https://www.instagram.com/elitehub6349/'
+    ].every((u) => homeHtml.includes(u)));
+    check('social links open safely in a new tab', homeHtml.includes('noopener noreferrer'));
+
+    // ---- L. account settings (real change-password flow) ----
+    const wrongPw = await seller.req('/api/auth/change-password', { method: 'POST', body: { currentPassword: 'WrongOld1', newPassword: 'NewPass123' } });
+    check('wrong current password rejected (401)', wrongPw.status === 401);
+    const weakNew = await seller.req('/api/auth/change-password', { method: 'POST', body: { currentPassword: CUSTOMER2.password, newPassword: 'short' } });
+    check('weak new password rejected (400)', weakNew.status === 400);
+    const changePw = await seller.req('/api/auth/change-password', { method: 'POST', body: { currentPassword: CUSTOMER2.password, newPassword: 'NewPass123' } });
+    check('password change succeeds', changePw.status === 200, JSON.stringify(changePw.data));
+    const oldLogin = await guest.req('/api/auth/login', { method: 'POST', body: { email: CUSTOMER2.email, password: CUSTOMER2.password } });
+    check('old password no longer works', oldLogin.status === 401);
+    const newLogin = await guest.req('/api/auth/login', { method: 'POST', body: { email: CUSTOMER2.email, password: 'NewPass123' } });
+    check('new password works', newLogin.status === 200);
+    const adminAcctRedirect = await admin.req('/dashboard/account');
+    check('admin redirected from customer settings (307)', adminAcctRedirect.status === 307);
+    const adminRedeemRedirect = await admin.req('/dashboard/redeem');
+    check('admin redirected from redeem page (307)', adminRedeemRedirect.status === 307);
+    const adminWishRedirect = await admin.req('/dashboard/wishlist');
+    check('admin redirected from wishlist page (307)', adminWishRedirect.status === 307);
   }
 
   console.log('\n=========================================');

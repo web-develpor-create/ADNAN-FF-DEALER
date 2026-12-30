@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import WishlistButton from '@/components/WishlistButton';
 import { query } from '@/lib/db';
 import { getSessionUser } from '@/lib/auth';
 import { getSettings, hasPaymentDetails } from '@/lib/settings';
@@ -83,6 +84,15 @@ export default async function ListingDetailPage({
   const [user, settings] = await Promise.all([getSessionUser(), getSettings()]);
   const isSell = listing.listing_type === 'sell';
   const isOwner = user?.id === listing.user_id;
+  // Wishlist heart state for the signed-in viewer (user-specific).
+  const savedToWishlist = user
+    ? (
+        await query<{ n: number }>(
+          'SELECT COUNT(*)::int AS n FROM wishlist WHERE user_id = $1 AND listing_id = $2',
+          [user.id, listing.id]
+        )
+      ).rows[0].n > 0
+    : false;
   // Buy initiation is available on published, for-sale listings that are
   // not the viewer's own; guests are routed to sign-in by the button.
   const canBuy = Boolean(
@@ -198,7 +208,18 @@ export default async function ListingDetailPage({
 
             {/* CTAs */}
             <div className="mt-6 space-y-2.5">
-              {canBuy && <BuyButton listingPublicId={listing.public_id} isSignedIn={Boolean(user)} />}
+              <div className="flex items-stretch gap-2.5">
+                {canBuy && (
+                  <div className="min-w-0 flex-1">
+                    <BuyButton listingPublicId={listing.public_id} isSignedIn={Boolean(user)} />
+                  </div>
+                )}
+                <WishlistButton
+                  listingId={listing.id}
+                  initialSaved={savedToWishlist}
+                  isSignedIn={Boolean(user)}
+                />
+              </div>
               <Link
                 href="/chat"
                 className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 py-3.5 text-sm font-bold text-white shadow-lg transition-all hover:bg-brand-700 hover:shadow-xl"
