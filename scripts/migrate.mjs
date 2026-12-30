@@ -49,7 +49,12 @@ async function main() {
     // never hardcoded anywhere. Empty until the admin sets them.
     jazzcash_number: '',
     easypaisa_number: '',
-    account_holder_name: ''
+    account_holder_name: '',
+    // Payments v2: admin WhatsApp notification target (Cloud API) and
+    // admin-configured withdrawal limits. Empty/defaults until configured.
+    admin_whatsapp_number: '',
+    min_withdrawal: '500',
+    max_withdrawal: '100000'
   };
   for (const [key, value] of Object.entries(defaults)) {
     await client.query(

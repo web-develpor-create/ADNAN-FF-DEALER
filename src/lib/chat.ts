@@ -72,7 +72,7 @@ export async function pickAdminSenderId(): Promise<number | null> {
 /* customer's unread badge or the admin's inbox counters.              */
 /* ------------------------------------------------------------------ */
 
-export type ChatNotificationKind = 'sell_request' | 'buy_request' | 'wallet_topup';
+export type ChatNotificationKind = 'sell_request' | 'buy_request' | 'wallet_topup' | 'wallet_withdrawal';
 
 /** Any query runner with a pg-compatible query(): the pool client or an open transaction. */
 type QueryFn = Pick<PoolClient, 'query'>;
@@ -110,22 +110,57 @@ export function buildBuyNotificationBody(
   ].join('\n');
 }
 
-export function buildTopupNotificationBody(
+export function buildDepositNotificationBody(
   customer: { id: number; username: string },
-  topup: { id: number; amount: number; method: string; sender_ref: string }
+  deposit: {
+    requestCode: string;
+    amount: number;
+    method: string;
+    senderName: string;
+    trxRef: string;
+    aiSummary: string;
+  }
 ): string {
   return [
-    'NEW WALLET TOP-UP REQUEST!',
+    'NEW DEPOSIT REQUEST!',
     '',
-    `Request ID: #${topup.id}`,
+    `Request ID: ${deposit.requestCode}`,
+    `Customer Name: ${deposit.senderName} (@${customer.username} #${customer.id})`,
+    `Amount: PKR ${deposit.amount.toLocaleString('en-PK')}`,
+    `Method: ${METHOD_LABEL[deposit.method] ?? deposit.method}`,
+    `Transaction reference: ${deposit.trxRef}`,
+    `Evidence: original payment screenshot attached to this request`,
+    `AI verification: ${deposit.aiSummary}`,
+    '',
+    'Open Admin Dashboard > Wallet to review the screenshot and the AI report,',
+    'verify the payment against the receiving account, then approve or reject.',
+    'Nothing is credited automatically.'
+  ].join('\n');
+}
+
+export function buildWithdrawalNotificationBody(
+  customer: { id: number; username: string },
+  withdrawal: {
+    requestCode: string;
+    amount: number;
+    method: string;
+    accountNumber: string;
+    accountHolder: string;
+  }
+): string {
+  return [
+    'NEW WITHDRAWAL REQUEST!',
+    '',
+    `Request ID: ${withdrawal.requestCode}`,
     `Customer Name: ${customer.username}`,
     `Customer ID: ${customer.id}`,
-    `Amount: PKR ${topup.amount.toLocaleString('en-PK')}`,
-    `Method: ${METHOD_LABEL[topup.method] ?? topup.method}`,
-    `Sender / TRX reference: ${topup.sender_ref}`,
+    `Amount: PKR ${withdrawal.amount.toLocaleString('en-PK')} (HELD from the wallet)`,
+    `Payout Method: ${METHOD_LABEL[withdrawal.method] ?? withdrawal.method}`,
+    `Receiving Account: ${withdrawal.accountNumber}`,
+    `Account Holder: ${withdrawal.accountHolder}`,
     '',
-    'Verify the payment proof in this conversation, then approve or reject',
-    'the request in Admin Dashboard > Wallet. Nothing is credited automatically.'
+    'After the manual payout, mark the request PAID in Admin Dashboard > Wallet',
+    'with the payment reference. Rejection releases the held amount.'
   ].join('\n');
 }
 

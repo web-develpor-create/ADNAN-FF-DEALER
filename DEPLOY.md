@@ -216,6 +216,40 @@ It cannot modify anything.
 | Rate limiting | DB-backed fixed windows (register 5/h, login 10/15min, listings 10/h, chat 30/min, reports 5/h) |
 | Admin access | Server-side role check on every `/api/admin/*` route and the `/dashboard` layout |
 | Chat auto-reply | Inserted when a customer messages while the admin toggle is off; never duplicated |
+| Wallet deposits | Screenshot stored as private `BYTEA`, AI/deterministic pre-check report, admin approval required (explicit payment-received confirmation), credit exactly once via ledger + unique index |
+| Withdrawals | Amount held on request; admin marks PAID only after the real manual payout; rejection releases the hold |
+| WhatsApp alerts | Official Business Cloud API via Graph API — see env vars below; without credentials sends are recorded as `skipped_unconfigured` (never faked) |
+
+## Optional integrations (WhatsApp Cloud API & AI verification)
+
+Both features are fully functional without credentials (honest degradation) and
+activate automatically once the environment variables are set in **Netlify →
+Site configuration → Environment variables**:
+
+| Variable | Purpose | Where to get it |
+| --- | --- | --- |
+| `WHATSAPP_CLOUD_TOKEN` | Permanent access token for the WhatsApp Business Cloud API | Meta Business → System/User token with `whatsapp_business_messaging` |
+| `WHATSAPP_PHONE_NUMBER_ID` | Numeric ID of the business WhatsApp phone number | Meta Business → WhatsApp → API Setup |
+| `WHATSAPP_APP_SECRET` | Verifies `X-Hub-Signature-256` on the webhook | Meta App → Settings → Basic → App secret |
+| `WHATSAPP_VERIFY_TOKEN` | Arbitrary secret for the GET webhook handshake | Any random string you choose |
+| `AI_VERIFICATION_API_URL` | OpenAI-compatible chat-completions endpoint for screenshot analysis | Your AI provider (e.g. `https://api.openai.com/v1/chat/completions`) |
+| `AI_VERIFICATION_API_KEY` | Bearer key for that endpoint | Your AI provider |
+| `AI_VERIFICATION_MODEL` | Vision-capable model name | Your AI provider (e.g. a GPT-4o-class model) |
+
+Also set in Admin Settings (in-app, no env needed): **Admin WhatsApp number**
+(the alert recipient) and the **withdrawal limits**. The webhook URL to register
+in Meta is `https://<your-site>/api/webhooks/whatsapp`.
+
+Without `WHATSAPP_CLOUD_TOKEN`/`WHATSAPP_PHONE_NUMBER_ID`: deposit/withdrawal
+requests still work end-to-end, admin chat notifications are delivered in-app,
+and every WhatsApp attempt is recorded in `whatsapp_outbox` as
+`skipped_unconfigured` — the system never pretends a message was sent.
+
+Without the AI variables: deposits still run all deterministic checks
+(duplicate references, reused screenshots by exact hash, receiver/amount
+mismatches via admin review, missing fields); the report is marked
+`deterministic-only` and `ADMIN REVIEW REQUIRED` stays mandatory. AI analysis
+is a pre-check only — it can never approve a deposit or credit a wallet.
 
 ## Local development (this sandbox)
 

@@ -7,6 +7,61 @@
  * security (authorization, rate limits, no credential fields).
  */
 import fs from 'node:fs';
+import crypto from 'node:crypto';
+import zlib from 'node:zlib';
+
+/**
+ * Build a valid, renderable PNG whose bytes are unique per seed (random tEXt
+ * chunk). Deposit-evidence reuse detection works on exact sha256, so every
+ * test run needs fresh evidence files that no previous run ever uploaded.
+ */
+function uniquePng(seed, size = 900) {
+  const crcTable = Array.from({ length: 256 }, (_, n) => {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    return c >>> 0;
+  });
+  const crc32 = (buf) => {
+    let c = 0xffffffff;
+    for (const byte of buf) c = crcTable[(c ^ byte) & 0xff] ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  };
+  const chunk = (type, data) => {
+    const len = Buffer.alloc(4);
+    len.writeUInt32BE(data.length);
+    const body = Buffer.concat([Buffer.from(type, 'ascii'), data]);
+    const crc = Buffer.alloc(4);
+    crc.writeUInt32BE(crc32(body));
+    return Buffer.concat([len, body, crc]);
+  };
+  const w = 24;
+  const h = 24;
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(w, 0);
+  ihdr.writeUInt32BE(h, 4);
+  ihdr[8] = 8; // bit depth
+  ihdr[9] = 2; // color type RGB
+  const raw = Buffer.alloc(h * (1 + w * 3));
+  for (let y = 0; y < h; y++) {
+    const rowStart = y * (1 + w * 3);
+    raw[rowStart] = 0; // filter: none
+    for (let x = 0; x < w; x++) {
+      const o = rowStart + 1 + x * 3;
+      raw[o] = (x * 10 + y * 4) % 256;
+      raw[o + 1] = (y * 9 + x * 3) % 256;
+      raw[o + 2] = 200;
+    }
+  }
+  const pad = crypto.randomBytes(size).toString('base64'); // unique payload
+  const text = Buffer.from(`Comment\0${seed}-${pad}`, 'ascii');
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk('IHDR', ihdr),
+    chunk('tEXt', text),
+    chunk('IDAT', zlib.deflateSync(raw)),
+    chunk('IEND', Buffer.alloc(0))
+  ]);
+}
 
 const BASE = 'http://127.0.0.1:3000';
 let passed = 0;
@@ -60,14 +115,13 @@ async function main() {
   const seller = new Client('seller');
   const admin = new Client('admin');
 
-  console.log('\n== 0. Reset rate limits for a clean run ==');
+  console.log('\n== 0. Reset rate limits + remove previous synthetic test accounts ==');
   {
     const { execSync } = await import('node:child_process');
     execSync(
-      'DATABASE_URL=postgresql://adnan:adnan@127.0.0.1:5433/adnan_ff node -e "const {Client}=require(\'pg\');(async()=>{const c=new Client({connectionString:process.env.DATABASE_URL});await c.connect();await c.query(\'DELETE FROM rate_limits\');await c.end();})()"',
-      { cwd: '/home/z/my-project', stdio: 'ignore' }
+      'DATABASE_URL=postgresql://adnan:adnan@127.0.0.1:5433/adnan_ff node scripts/e2e-cleanup.mjs',
+      { cwd: '/home/z/my-project', stdio: 'pipe' }
     );
-    console.log('  ✓ rate limit table cleared');
   }
 
   console.log('\n== 1. Registration & login ==');
@@ -833,8 +887,18 @@ async function main() {
     // ---- A. guest gates ----
     const guestWallet = await guest.req('/api/wallet');
     check('guest wallet API rejected (401)', guestWallet.status === 401);
-    const guestTopup = await guest.req('/api/wallet/topup', { method: 'POST', body: { amount: 500, method: 'jazzcash', sender_ref: '03001234567' } });
-    check('guest top-up rejected (401)', guestTopup.status === 401);
+    const guestDeposits = await guest.req('/api/wallet/deposits');
+    check('guest deposits API rejected (401)', guestDeposits.status === 401);
+    const guestDepForm = new FormData();
+    guestDepForm.set('amount', '500');
+    guestDepForm.set('method', 'jazzcash');
+    guestDepForm.set('sender_name', 'Guest Sender');
+    guestDepForm.set('trx_ref', 'TXN-GUEST-1');
+    guestDepForm.append('screenshot', new File([uniquePng('guest')], 'proof.png', { type: 'image/png' }));
+    const guestDepPost = await guest.req('/api/wallet/deposits', { method: 'POST', form: guestDepForm });
+    check('guest deposit submission rejected (401)', guestDepPost.status === 401);
+    const guestWdPost = await guest.req('/api/wallet/withdrawals', { method: 'POST', body: { amount: 500, method: 'jazzcash', account_number: '03001234567', account_holder_name: 'Guest' } });
+    check('guest withdrawal rejected (401)', guestWdPost.status === 401);
     const guestCatalog = await guest.req('/api/gift-cards');
     check('guest gift catalog rejected (401)', guestCatalog.status === 401);
     const guestRedeem = await guest.req('/api/gift-cards/redeem', { method: 'POST', body: { code: 'GC-AAAA1111' } });
@@ -859,52 +923,114 @@ async function main() {
     // ---- C. wallet: unconfigured method rejected, then admin configures ----
     const custWallet0 = await customer.req('/api/wallet');
     check('customer wallet starts at zero with empty ledger', custWallet0.status === 200 && custWallet0.data.balance === 0 && custWallet0.data.transactions.length === 0);
-    const topupUnconf = await customer.req('/api/wallet/topup', { method: 'POST', body: { amount: 500, method: 'jazzcash', sender_ref: '03001234567' } });
-    check('top-up rejected while JazzCash is unconfigured (400)', topupUnconf.status === 400, JSON.stringify(topupUnconf.data));
-    const confPut = await admin.req('/api/admin/settings', { method: 'PUT', body: { jazzcash_number: '03001234567' } });
-    check('admin configures JazzCash for top-ups', confPut.status === 200);
+    const depFormUnconf = new FormData();
+    depFormUnconf.set('amount', '500');
+    depFormUnconf.set('method', 'jazzcash');
+    depFormUnconf.set('sender_name', 'E2E Sender');
+    depFormUnconf.set('trx_ref', `TXN-E2E-${suffix}A1`);
+    depFormUnconf.append('screenshot', new File([uniquePng('unconf')], 'proof.png', { type: 'image/png' }));
+    const depUnconf = await customer.req('/api/wallet/deposits', { method: 'POST', form: depFormUnconf });
+    check('deposit rejected while JazzCash is unconfigured (400)', depUnconf.status === 400, JSON.stringify(depUnconf.data));
+    const confPut = await admin.req('/api/admin/settings', { method: 'PUT', body: { jazzcash_number: '03001234567', account_holder_name: 'Adnan Khan' } });
+    check('admin configures JazzCash + holder name for deposits', confPut.status === 200);
 
-    // ---- D. top-up request -> admin verify -> credited exactly once ----
+    // ---- D. deposit with evidence -> AI pre-check -> admin approve -> credited exactly once ----
     const meC = await customer.req('/api/auth/me');
     const custId = meC.data.user.id;
-    const topup = await customer.req('/api/wallet/topup', { method: 'POST', body: { amount: 500, method: 'jazzcash', sender_ref: '03001234567' } });
-    check('customer top-up request created (pending)', topup.status === 200 && topup.data.status === 'pending', JSON.stringify(topup.data));
+    const depForm1 = new FormData();
+    depForm1.set('amount', '500');
+    depForm1.set('method', 'jazzcash');
+    depForm1.set('sender_name', 'E2E Sender');
+    depForm1.set('trx_ref', `TXN-E2E-${suffix}D1`);
+    const depShot1 = uniquePng('dep1');
+    depForm1.append('screenshot', new File([depShot1], 'proof.png', { type: 'image/png' }));
+    const deposit = await customer.req('/api/wallet/deposits', { method: 'POST', form: depForm1 });
+    check('deposit request created (pending, unique DEP code)', deposit.status === 200 && deposit.data.status === 'pending' && /^DEP-[A-Z2-9]{8}$/.test(deposit.data.requestCode ?? ''), JSON.stringify(deposit.data));
+    check('AI pre-check report attached (deterministic engine, admin review required)', deposit.data.aiVerification?.adminReviewRequired === true && deposit.data.aiVerification?.engine === 'deterministic-only');
+    check('WhatsApp alert honestly reported as skipped (no credentials on this deployment)', deposit.data.whatsappNotification === 'skipped_unconfigured');
     const custThread = await admin.req(`/api/chat/messages?customerId=${custId}&after=0`);
-    const topupNotif = custThread.data.messages.find((m) => m.kind === 'wallet_topup');
-    check('top-up notification delivered to the admin chat thread', topupNotif !== undefined);
-    check('top-up notification body matches required format', Boolean(
-      topupNotif &&
-        topupNotif.body.startsWith('NEW WALLET TOP-UP REQUEST!') &&
-        topupNotif.body.includes(`Customer Name: ${CUSTOMER.username}`) &&
-        topupNotif.body.includes('Amount: PKR 500') &&
-        topupNotif.body.includes('Method: JazzCash') &&
-        topupNotif.body.includes('Nothing is credited automatically')
-    ), JSON.stringify(topupNotif?.body));
-    check('top-up notification does not inflate customer badge', (await customer.req('/api/auth/me')).data.unreadCount === 0);
+    const depositNotif = custThread.data.messages.find((m) => m.kind === 'wallet_topup');
+    check('deposit notification delivered to the admin chat thread', depositNotif !== undefined);
+    check('deposit notification body matches required format', Boolean(
+      depositNotif &&
+        depositNotif.body.startsWith('NEW DEPOSIT REQUEST!') &&
+        depositNotif.body.includes(`Amount: PKR 500`) &&
+        depositNotif.body.includes('Method: JazzCash') &&
+        depositNotif.body.includes('AI verification:') &&
+        depositNotif.body.includes('Nothing is credited automatically')
+    ), JSON.stringify(depositNotif?.body));
+    check('deposit notification does not inflate customer badge', (await customer.req('/api/auth/me')).data.unreadCount === 0);
 
     const adminOverview = await admin.req('/api/admin/wallet');
-    const pendingOne = adminOverview.data.pendingTopups.find((t) => t.id === topup.data.topupId);
-    check('admin overview lists the pending top-up', Boolean(pendingOne) && pendingOne.amount === 500);
+    const pendingOne = adminOverview.data.deposits.find((d) => d.requestCode === deposit.data.requestCode);
+    check('admin overview lists the pending deposit with evidence', Boolean(pendingOne) && pendingOne.amount === 500 && pendingOne.hasScreenshot === true);
+    check('admin overview reports honest integration status', adminOverview.data.integrations?.whatsapp === false && adminOverview.data.integrations?.aiVerification === false);
 
-    const custVerify = await customer.req(`/api/admin/wallet/topup/${topup.data.topupId}`, { method: 'POST', body: { action: 'verify' } });
-    check('customer cannot verify top-ups (403)', custVerify.status === 403);
+    const depRow1 = adminOverview.data.deposits.find((d) => d.requestCode === deposit.data.requestCode);
+    const depId1 = depRow1?.id ?? 0;
+    const custApprove = await customer.req(`/api/admin/wallet/deposits/${depId1}`, { method: 'POST', body: { action: 'approve', confirmedReceived: true } });
+    check('customer cannot approve deposits (403)', custApprove.status === 403);
+    const custShot = await customer.req(`/api/admin/wallet/deposits/${depId1}/screenshot`);
+    check('customer cannot fetch deposit evidence (403)', custShot.status === 403);
 
-    const verify = await admin.req(`/api/admin/wallet/topup/${topup.data.topupId}`, { method: 'POST', body: { action: 'verify', note: 'proof checked in chat' } });
-    check('admin verifies top-up, wallet credited to exactly 500', verify.status === 200 && verify.data.balance === 500, JSON.stringify(verify.data));
-    const reVerify = await admin.req(`/api/admin/wallet/topup/${topup.data.topupId}`, { method: 'POST', body: { action: 'verify' } });
-    check('double verification prevented (409)', reVerify.status === 409);
+    const approveNoConfirm = await admin.req(`/api/admin/wallet/deposits/${depId1}`, { method: 'POST', body: { action: 'approve' } });
+    check('approval WITHOUT explicit payment-received confirmation rejected (400)', approveNoConfirm.status === 400);
+    const approve = await admin.req(`/api/admin/wallet/deposits/${depId1}`, { method: 'POST', body: { action: 'approve', confirmedReceived: true, note: 'verified against JazzCash account' } });
+    check('admin approves deposit, wallet credited to exactly 500', approve.status === 200 && approve.data.balance === 500, JSON.stringify(approve.data));
+    const reApprove = await admin.req(`/api/admin/wallet/deposits/${depId1}`, { method: 'POST', body: { action: 'approve', confirmedReceived: true } });
+    check('double approval prevented (409)', reApprove.status === 409);
     const custWallet1 = await customer.req('/api/wallet');
-    check('ledger shows exactly one verified top-up entry', custWallet1.data.balance === 500 && custWallet1.data.transactions.length === 1 && custWallet1.data.transactions[0].kind === 'topup');
+    check('ledger shows exactly one approved deposit entry', custWallet1.data.balance === 500 && custWallet1.data.transactions.length === 1 && custWallet1.data.transactions[0].kind === 'topup');
+    const approvedThread = await customer.req(`/api/chat/messages?after=0`);
+    check('customer received in-app approval confirmation', approvedThread.data.messages.some((m) => m.body.startsWith('DEPOSIT APPROVED')));
+    const adminShot = await admin.req(`/api/admin/wallet/deposits/${depId1}/screenshot`);
+    check('admin can fetch the original evidence (exact bytes)', adminShot.status === 200 && Buffer.from(adminShot.data).equals(depShot1));
 
-    // ---- E. rejection credits nothing ----
-    const topup2 = await customer.req('/api/wallet/topup', { method: 'POST', body: { amount: 250, method: 'jazzcash', sender_ref: '03001234567' } });
-    check('second top-up request created', topup2.status === 200);
-    const reject = await admin.req(`/api/admin/wallet/topup/${topup2.data.topupId}`, { method: 'POST', body: { action: 'reject', note: 'no proof received' } });
-    check('admin rejects top-up — nothing credited', reject.status === 200);
+    // ---- E. rejection credits nothing + duplicate prevention ----
+    const depForm2 = new FormData();
+    depForm2.set('amount', '250');
+    depForm2.set('method', 'jazzcash');
+    depForm2.set('sender_name', 'E2E Sender');
+    depForm2.set('trx_ref', `TXN-E2E-${suffix}D2`);
+    depForm2.append('screenshot', new File([uniquePng('dep2')], 'shot2.png', { type: 'image/png' }));
+    const deposit2 = await customer.req('/api/wallet/deposits', { method: 'POST', form: depForm2 });
+    check('second deposit request created', deposit2.status === 200);
+    const adminOverview2 = await admin.req('/api/admin/wallet');
+    const depRow2 = adminOverview2.data.deposits.find((d) => d.requestCode === deposit2.data.requestCode);
+    const depId2 = depRow2?.id ?? 0;
+    const reject = await admin.req(`/api/admin/wallet/deposits/${depId2}`, { method: 'POST', body: { action: 'reject', note: 'no proof received' } });
+    check('admin rejects deposit — nothing credited', reject.status === 200);
     const custWallet2 = await customer.req('/api/wallet');
     check('balance unchanged after rejection (still 500)', custWallet2.data.balance === 500);
-    const doubleDecide = await admin.req(`/api/admin/wallet/topup/${topup2.data.topupId}`, { method: 'POST', body: { action: 'reject' } });
-    check('re-deciding a rejected top-up prevented (409)', doubleDecide.status === 409);
+    const doubleDecide = await admin.req(`/api/admin/wallet/deposits/${depId2}`, { method: 'POST', body: { action: 'reject' } });
+    check('re-deciding a rejected deposit prevented (409)', doubleDecide.status === 409);
+
+    const depFormDupRef = new FormData();
+    depFormDupRef.set('amount', '300');
+    depFormDupRef.set('method', 'jazzcash');
+    depFormDupRef.set('sender_name', 'E2E Sender');
+    depFormDupRef.set('trx_ref', `TXN-E2E-${suffix}D2`);
+    depFormDupRef.append('screenshot', new File([uniquePng('dupref')], 'shot3.png', { type: 'image/png' }));
+    const dupRef = await customer.req('/api/wallet/deposits', { method: 'POST', form: depFormDupRef });
+    check('duplicate transaction reference rejected (409)', dupRef.status === 409, JSON.stringify(dupRef.data));
+
+    const depFormDupShot = new FormData();
+    depFormDupShot.set('amount', '300');
+    depFormDupShot.set('method', 'jazzcash');
+    depFormDupShot.set('sender_name', 'E2E Sender');
+    depFormDupShot.set('trx_ref', `TXN-E2E-${suffix}D3`);
+    depFormDupShot.append('screenshot', new File([depShot1], 'proof-again.png', { type: 'image/png' }));
+    const dupShot = await customer.req('/api/wallet/deposits', { method: 'POST', form: depFormDupShot });
+    check('reused screenshot rejected (409)', dupShot.status === 409, JSON.stringify(dupShot.data));
+
+    const depFormFake = new FormData();
+    depFormFake.set('amount', '300');
+    depFormFake.set('method', 'jazzcash');
+    depFormFake.set('sender_name', 'E2E Sender');
+    depFormFake.set('trx_ref', `TXN-E2E-${suffix}D4`);
+    depFormFake.append('screenshot', new File([Buffer.from('not-an-image-at-all'.repeat(80))], 'fake.png', { type: 'image/png' }));
+    const fakeShot = await customer.req('/api/wallet/deposits', { method: 'POST', form: depFormFake });
+    check('fake/corrupted screenshot rejected by magic-byte check', fakeShot.status === 400);
 
     // ---- F. admin manual adjustments (audited, overdraw-protected) ----
     const selfAdjust = await customer.req('/api/admin/wallet/adjust', { method: 'POST', body: { userId: custId, amount: 99999, note: 'attempt to credit own wallet' } });
@@ -1029,6 +1155,147 @@ async function main() {
     check('admin redirected from redeem page (307)', adminRedeemRedirect.status === 307);
     const adminWishRedirect = await admin.req('/dashboard/wishlist');
     check('admin redirected from wishlist page (307)', adminWishRedirect.status === 307);
+  }
+
+  console.log('\n== 15. Payments v2: withdrawals / approval tokens / WhatsApp webhook / fraud warning ==');
+  {
+    const pageText = (res) => new TextDecoder().decode(res.data);
+    const custId = (await customer.req('/api/auth/me')).data.user.id;
+
+    // ---- A. withdrawal limits + hold lifecycle ----
+    const wdBelowMin = await customer.req('/api/wallet/withdrawals', { method: 'POST', body: { amount: 150, method: 'jazzcash', account_number: '03112233445', account_holder_name: 'E2E Sender' } });
+    check('withdrawal below the minimum limit rejected (400)', wdBelowMin.status === 400, JSON.stringify(wdBelowMin.data));
+    const wdAboveMax = await customer.req('/api/wallet/withdrawals', { method: 'POST', body: { amount: 600000, method: 'jazzcash', account_number: '03112233445', account_holder_name: 'E2E Sender' } });
+    check('withdrawal above the maximum limit rejected (400)', wdAboveMax.status === 400);
+    const wdBadAcct = await customer.req('/api/wallet/withdrawals', { method: 'POST', body: { amount: 200, method: 'jazzcash', account_number: 'abc', account_holder_name: 'E2E Sender' } });
+    check('withdrawal with invalid account number rejected (400)', wdBadAcct.status === 400);
+
+    const wd1 = await customer.req('/api/wallet/withdrawals', { method: 'POST', body: { amount: 600, method: 'jazzcash', account_number: '03112233445', account_holder_name: 'E2E Sender', instructions: 'pay after 6pm' } });
+    check('valid withdrawal created and HELD', wd1.status === 200 && /^WD-[A-Z2-9]{8}$/.test(wd1.data.requestCode ?? ''), JSON.stringify(wd1.data));
+    const walletAfterHold = await customer.req('/api/wallet');
+    check('held amount reduces available balance (600 held, 0 available)', walletAfterHold.data.balance === 600 && walletAfterHold.data.available === 0 && walletAfterHold.data.heldWithdrawals.sum === 600);
+    const wd2 = await customer.req('/api/wallet/withdrawals', { method: 'POST', body: { amount: 100, method: 'easypaisa', account_number: '03112233445', account_holder_name: 'E2E Sender' } });
+    check('second withdrawal blocked — held funds cannot be spent twice (400)', wd2.status === 400);
+
+    const wdThread = await admin.req(`/api/chat/messages?customerId=${custId}&after=0`);
+    const wdNotif = wdThread.data.messages.find((m) => m.kind === 'wallet_withdrawal');
+    check('withdrawal notification delivered to the admin chat thread', wdNotif !== undefined && wdNotif.body.startsWith('NEW WITHDRAWAL REQUEST!') && wdNotif.body.includes('HELD'));
+
+    const adminOverviewWd = await admin.req('/api/admin/wallet');
+    const wd1Row = adminOverviewWd.data.withdrawals.find((w) => w.requestCode === wd1.data.requestCode);
+    const wdId1 = wd1Row?.id ?? 0;
+    const custWdDecide = await customer.req(`/api/admin/wallet/withdrawals/${wdId1}`, { method: 'POST', body: { action: 'approve' } });
+    check('customer cannot decide withdrawals (403)', custWdDecide.status === 403);
+    const payNoRef = await admin.req(`/api/admin/wallet/withdrawals/${wdId1}`, { method: 'POST', body: { action: 'mark_paid', payment_reference: 'TOO-EARLY-REF' } });
+    check('mark PAID before approval rejected (409 — must approve first)', payNoRef.status === 409, JSON.stringify(payNoRef.data));
+    const wdApprove = await admin.req(`/api/admin/wallet/withdrawals/${wdId1}`, { method: 'POST', body: { action: 'approve' } });
+    check('admin approves withdrawal (hold stays)', wdApprove.status === 200);
+    const wdReApprove = await admin.req(`/api/admin/wallet/withdrawals/${wdId1}`, { method: 'POST', body: { action: 'approve' } });
+    check('re-approving an approved withdrawal prevented (409)', wdReApprove.status === 409);
+    const payNoRef2 = await admin.req(`/api/admin/wallet/withdrawals/${wdId1}`, { method: 'POST', body: { action: 'mark_paid' } });
+    check('mark PAID without the payment reference rejected (400)', payNoRef2.status === 400);
+    const wdPaid = await admin.req(`/api/admin/wallet/withdrawals/${wdId1}`, { method: 'POST', body: { action: 'mark_paid', payment_reference: 'PAYOUT-E2E-001', note: 'sent via JazzCash app' } });
+    check('mark PAID debits the ledger exactly once (balance 0)', wdPaid.status === 200, JSON.stringify(wdPaid.data));
+    const walletAfterPaid = await customer.req('/api/wallet');
+    check('ledger shows the paid-out withdrawal (balance 0, kind withdrawal)', walletAfterPaid.data.balance === 0 && walletAfterPaid.data.transactions.some((t) => t.kind === 'withdrawal' && t.amount === -600));
+    const paidThread = await customer.req(`/api/chat/messages?after=0`);
+    check('customer received in-app PAID confirmation with reference', paidThread.data.messages.some((m) => m.body.startsWith('WITHDRAWAL PAID') && m.body.includes('PAYOUT-E2E-001')));
+
+    // ---- B. rejection releases the held amount ----
+    const credit2 = await admin.req('/api/admin/wallet/adjust', { method: 'POST', body: { userId: custId, amount: 600, note: 'test funds for hold-release' } });
+    check('admin credits 600 for hold-release test', credit2.status === 200 && credit2.data.balance === 600);
+    const wd3 = await customer.req('/api/wallet/withdrawals', { method: 'POST', body: { amount: 500, method: 'easypaisa', account_number: '03112233445', account_holder_name: 'E2E Sender' } });
+    check('second withdrawal created (held 500)', wd3.status === 200, JSON.stringify(wd3.data));
+    const adminOverviewWd2 = await admin.req('/api/admin/wallet');
+    const wd3Row = adminOverviewWd2.data.withdrawals.find((w) => w.requestCode === wd3.data.requestCode);
+    const wdReject = await admin.req(`/api/admin/wallet/withdrawals/${wd3Row?.id ?? 0}`, { method: 'POST', body: { action: 'reject', note: 'account name mismatch' } });
+    check('admin rejects withdrawal', wdReject.status === 200);
+    const walletAfterReject = await customer.req('/api/wallet');
+    check('rejected withdrawal releases the hold (available back to 600)', walletAfterReject.data.balance === 600 && walletAfterReject.data.available === 600 && walletAfterReject.data.heldWithdrawals.sum === 0);
+
+    // ---- C. WhatsApp outbox honesty (no fake sends) ----
+    const outboxCheck = await admin.req('/api/admin/wallet');
+    const skipped = outboxCheck.data.whatsappOutbox.find((o) => o.status === 'skipped_unconfigured');
+    check('WhatsApp outbox records skipped_unconfigured honestly (never fake sent)', Boolean(skipped) && skipped.n >= 2);
+    check('no WhatsApp message is ever recorded as sent without credentials', !outboxCheck.data.whatsappOutbox.some((o) => o.status === 'sent'));
+
+    // ---- D. secure approval tokens (WhatsApp review link flow) ----
+    // The password change in section 14L destroyed the seller's sessions.
+    const sellerReLogin = await seller.req('/api/auth/login', { method: 'POST', body: { email: CUSTOMER2.email, password: 'NewPass123' } });
+    check('seller re-login after password change', sellerReLogin.status === 200);
+    const sellerDepForm = new FormData();
+    sellerDepForm.set('amount', '100');
+    sellerDepForm.set('method', 'jazzcash');
+    sellerDepForm.set('sender_name', 'Seller Sender');
+    sellerDepForm.set('trx_ref', `TXN-E2E-${suffix}T1`);
+    sellerDepForm.append('screenshot', new File([uniquePng('sellerdep')], 'seller-proof.png', { type: 'image/png' }));
+    const sellerDep = await seller.req('/api/wallet/deposits', { method: 'POST', form: sellerDepForm });
+    check('seller deposit created for token flow test', sellerDep.status === 200, JSON.stringify(sellerDep.data));
+    const reviewPath = sellerDep.data.devReviewPath ?? '';
+    check('dev-only review path returned (token issued for the WhatsApp link)', /^\/dashboard\/approvals\/[A-Za-z0-9_-]{20,}$/.test(reviewPath));
+    const rawToken = reviewPath.split('/').pop();
+
+    const custApprovalPage = await customer.req(reviewPath);
+    check('customer (non-admin) redirected from the approval page (307)', custApprovalPage.status === 307);
+    const adminApprovalPage = await admin.req(reviewPath);
+    check('approval page renders evidence + decision UI for the admin', adminApprovalPage.status === 200 && pageText(adminApprovalPage).includes(sellerDep.data.requestCode));
+    check('approval page carries the explicit confirmation requirement', pageText(adminApprovalPage).includes('ACTUALLY received'));
+
+    const custTokenApproval = await customer.req('/api/admin/approvals/deposit', { method: 'POST', body: { token: rawToken, action: 'approve', confirmedReceived: true } });
+    check('non-admin cannot use the review token (403)', custTokenApproval.status === 403);
+    const badToken = await admin.req('/api/admin/approvals/deposit', { method: 'POST', body: { token: 'definitely-not-a-real-token-value', action: 'approve', confirmedReceived: true } });
+    check('unknown token rejected (404)', badToken.status === 404);
+    const tokenNoConfirm = await admin.req('/api/admin/approvals/deposit', { method: 'POST', body: { token: rawToken, action: 'approve' } });
+    check('token approval without explicit confirmation rejected (400)', tokenNoConfirm.status === 400);
+    const sellerWalletBefore = await seller.req('/api/wallet');
+    const tokenApprove = await admin.req('/api/admin/approvals/deposit', { method: 'POST', body: { token: rawToken, action: 'approve', confirmedReceived: true, note: 'approved via WhatsApp review link' } });
+    check('token approval credits the deposit exactly once', tokenApprove.status === 200 && tokenApprove.data.balance === sellerWalletBefore.data.balance + 100, JSON.stringify(tokenApprove.data));
+    const tokenReplay = await admin.req('/api/admin/approvals/deposit', { method: 'POST', body: { token: rawToken, action: 'approve', confirmedReceived: true } });
+    check('token replay prevented (409 — single use)', tokenReplay.status === 409);
+    const usedPage = await admin.req(reviewPath);
+    check('used review link page states single-use (no further action)', usedPage.status === 200 && pageText(usedPage).includes('already used'));
+
+    // ---- E. WhatsApp webhook signature verification (official Cloud API contract) ----
+    const verifyWrong = await guest.req(`/api/webhooks/whatsapp?hub.mode=subscribe&hub.verify_token=wrong-token&hub.challenge=CHALLENGE123`);
+    check('webhook handshake with wrong verify token rejected (403)', verifyWrong.status === 403);
+    const verifyOk = await guest.req(`/api/webhooks/whatsapp?hub.mode=subscribe&hub.verify_token=e2e-test-verify-token&hub.challenge=CHALLENGE123`);
+    check('webhook handshake echoes the challenge for the correct token', verifyOk.status === 200 && pageText(verifyOk) === 'CHALLENGE123');
+    const unsignedHook = await guest.req('/api/webhooks/whatsapp', { method: 'POST', body: { object: 'whatsapp_business_account', entry: [] } });
+    check('unsigned webhook payload rejected (401)', unsignedHook.status === 401);
+    const forgedHook = await guest.req('/api/webhooks/whatsapp', { method: 'POST', headers: { 'x-hub-signature-256': 'sha256=' + '0'.repeat(64) }, body: { object: 'whatsapp_business_account', entry: [] } });
+    check('forged webhook signature rejected (401)', forgedHook.status === 401);
+    const { createHmac } = await import('node:crypto');
+    const rawHookBody = JSON.stringify({ object: 'whatsapp_business_account', entry: [] });
+    const validSig = 'sha256=' + createHmac('sha256', 'e2e-test-app-secret').update(rawHookBody).digest('hex');
+    const validHook = await guest.req('/api/webhooks/whatsapp', { method: 'POST', form: rawHookBody, headers: { 'x-hub-signature-256': validSig } });
+    check('correctly signed webhook accepted (200)', validHook.status === 200 && validHook.data.received === true);
+
+    // ---- F. fraud warning UI + admin payments pages ----
+    const walletPage = await customer.req('/dashboard/wallet');
+    const walletHtml = pageText(walletPage);
+    check('wallet page renders (200) with balance cards', walletPage.status === 200 && walletHtml.includes('Available balance') && walletHtml.includes('Pending deposits') && walletHtml.includes('Held for withdrawals'));
+    check('wallet page shows the admin-configured payment number + holder name', walletHtml.includes('03001234567') && walletHtml.includes('Adnan Khan'));
+    check('fraud warning displayed with the exact required wording', walletHtml.includes('Only original and genuine payment screenshots are accepted.') && walletHtml.includes('Fake, edited, manipulated or reused screenshots are strictly prohibited.') && walletHtml.includes('permanent account suspension after admin review'));
+    check('appeal procedure mentioned', walletHtml.includes('appeal'));
+    const txPage2 = await customer.req('/dashboard/transactions');
+    check('transactions page shows withdrawal label', txPage2.status === 200 && pageText(txPage2).includes('Withdrawal'));
+    const adminPaymentsPage = await admin.req('/dashboard/wallet/admin');
+    const adminPaymentsHtml = pageText(adminPaymentsPage);
+    check('admin payments page renders (200)', adminPaymentsPage.status === 200 && adminPaymentsHtml.includes('Verify deposits against the receiving account'));
+
+    // settings fields are rendered client-side — verify through the admin API
+    const settingsApi = await admin.req('/api/admin/settings');
+    check('admin settings expose withdrawal limits + alert number fields', settingsApi.status === 200 && settingsApi.data.settings && 'min_withdrawal' in settingsApi.data.settings && 'max_withdrawal' in settingsApi.data.settings && 'admin_whatsapp_number' in settingsApi.data.settings);
+
+    // withdrawal limit settings honored + validation
+    const badMin = await admin.req('/api/admin/settings', { method: 'PUT', body: { min_withdrawal: 50 } });
+    check('withdrawal minimum below system floor rejected (400)', badMin.status === 400);
+    const goodLimits = await admin.req('/api/admin/settings', { method: 'PUT', body: { min_withdrawal: 300, max_withdrawal: 100000, admin_whatsapp_number: '923001112233' } });
+    check('admin configures withdrawal limits + alert number (200)', goodLimits.status === 200 && goodLimits.data.settings.min_withdrawal === '300' && goodLimits.data.settings.admin_whatsapp_number === '923001112233');
+    const wdBelowNewMin = await customer.req('/api/wallet/withdrawals', { method: 'POST', body: { amount: 200, method: 'jazzcash', account_number: '03112233445', account_holder_name: 'E2E Sender' } });
+    check('new minimum enforced on withdrawal creation (400)', wdBelowNewMin.status === 400);
+    const restoreLimits = await admin.req('/api/admin/settings', { method: 'PUT', body: { min_withdrawal: 500, max_withdrawal: 100000 } });
+    check('withdrawal limits restored to defaults', restoreLimits.status === 200);
   }
 
   console.log('\n=========================================');

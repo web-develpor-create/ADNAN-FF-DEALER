@@ -37,7 +37,7 @@ export async function PUT(req: NextRequest) {
     for (const key of SETTING_KEYS) {
       const value = data[key];
       if (value !== undefined) {
-        await setSetting(key, value);
+        await setSetting(key, String(value));
       }
     }
 

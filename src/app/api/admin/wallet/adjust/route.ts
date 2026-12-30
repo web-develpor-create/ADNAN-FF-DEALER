@@ -1,7 +1,8 @@
-import { query, withTransaction } from '@/lib/db';
+import { withTransaction } from '@/lib/db';
 import { requireAdmin } from '@/lib/auth';
 import { walletAdjustSchema, firstZodError } from '@/lib/validation';
 import { insertAdminThreadMessage } from '@/lib/chat';
+import { getWalletSummary, walletUserLock } from '@/lib/wallet';
 import { jsonOk, jsonError, readJson } from '@/lib/api';
 
 export const runtime = 'nodejs';
@@ -35,13 +36,14 @@ export async function POST(req: Request) {
         return { status: 'missing' as const };
       }
 
+      await walletUserLock(tx, userId);
+
       if (amount < 0) {
-        const bal = await tx.query<{ total: number }>(
-          'SELECT COALESCE(SUM(amount), 0)::int AS total FROM wallet_transactions WHERE user_id = $1',
-          [userId]
-        );
-        if (bal.rows[0].total + amount < 0) {
-          return { status: 'overdraw' as const, balance: bal.rows[0].total };
+        // Overdraw guard includes withdrawal holds: the admin can never
+        // debit money that is already reserved for a pending payout.
+        const summary = await getWalletSummary(tx, userId);
+        if (summary.available + amount < 0) {
+          return { status: 'overdraw' as const, balance: summary.available };
         }
       }
 
@@ -69,7 +71,7 @@ export async function POST(req: Request) {
     if (result.status === 'missing') return jsonError('Customer account not found', 404);
     if (result.status === 'overdraw') {
       return jsonError(
-        `Debit exceeds the wallet balance (PKR ${result.balance}).`,
+        `Debit exceeds the available balance (PKR ${result.balance}).`,
         400
       );
     }

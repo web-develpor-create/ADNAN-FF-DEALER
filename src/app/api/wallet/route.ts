@@ -1,5 +1,6 @@
 import { query } from '@/lib/db';
 import { getSessionUser } from '@/lib/auth';
+import { getWalletSummary } from '@/lib/wallet';
 import { jsonOk, jsonError } from '@/lib/api';
 
 export const runtime = 'nodejs';
@@ -7,19 +8,17 @@ export const dynamic = 'force-dynamic';
 
 /* ------------------------------------------------------------------ */
 /* GET /api/wallet                                                     */
-/* Returns the signed-in customer's REAL wallet balance (the sum of    */
-/* their append-only ledger) and their transaction history.            */
-/* User-specific: a user can only ever see their own ledger.           */
+/* Returns the signed-in customer's REAL wallet state: the ledger       */
+/* balance, the spendable amount (balance minus withdrawal holds), the  */
+/* pending deposit/withdrawal counts, and the transaction history.      */
+/* User-specific: a user can only ever see their own ledger.            */
 /* ------------------------------------------------------------------ */
 export async function GET() {
   try {
     const user = await getSessionUser();
     if (!user) return jsonError('You must be signed in to view your wallet', 401);
 
-    const balance = await query<{ total: number }>(
-      'SELECT COALESCE(SUM(amount), 0)::int AS total FROM wallet_transactions WHERE user_id = $1',
-      [user.id]
-    );
+    const summary = await getWalletSummary({ query }, user.id);
     const txs = await query<{
       id: number;
       amount: number;
@@ -34,7 +33,10 @@ export async function GET() {
     );
 
     return jsonOk({
-      balance: balance.rows[0].total,
+      balance: summary.balance,
+      available: summary.available,
+      pendingDeposits: { count: summary.pendingDepositsCount, sum: summary.pendingDepositsSum },
+      heldWithdrawals: { count: summary.heldWithdrawalsCount, sum: summary.heldWithdrawalsSum },
       transactions: txs.rows.map((t) => ({
         id: t.id,
         amount: t.amount,

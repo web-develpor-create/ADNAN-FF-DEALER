@@ -8,7 +8,8 @@ export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Transactions' };
 
 const KIND_META: Record<string, string> = {
-  topup: 'Top-up (verified)',
+  topup: 'Deposit (approved)',
+  withdrawal: 'Withdrawal (paid out)',
   admin_credit: 'Admin credit',
   admin_debit: 'Admin debit'
 };
@@ -51,8 +52,8 @@ export default async function TransactionsPage() {
       <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">Transactions</h1>
       <p className="mt-1 text-sm text-slate-500">
         {isAdmin
-          ? 'Every wallet movement across all customers — verified top-ups and audited admin adjustments.'
-          : 'Your complete wallet history: verified top-ups and admin adjustments. Running balance shown in real PKR.'}
+          ? 'Every wallet movement across all customers — approved deposits, paid withdrawals and audited admin adjustments.'
+          : 'Your complete wallet history: approved deposits, paid withdrawals and admin adjustments. Running balance shown in real PKR.'}
       </p>
 
       <div className="mt-6 overflow-hidden rounded-2xl border border-line bg-surface shadow-card">

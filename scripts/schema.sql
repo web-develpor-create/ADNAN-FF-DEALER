@@ -268,3 +268,161 @@ CREATE TABLE IF NOT EXISTS wishlist (
   UNIQUE (user_id, listing_id)
 );
 CREATE INDEX IF NOT EXISTS idx_wishlist_user ON wishlist (user_id, created_at DESC);
+
+-- ============================================================
+-- PAYMENTS V2: DEPOSITS WITH EVIDENCE / WITHDRAWALS / AI
+-- VERIFICATION REPORTS / WHATSAPP OUTBOX / APPROVAL TOKENS
+-- ============================================================
+
+-- ---------- DEPOSIT SCREENSHOTS (secure storage inside PostgreSQL) ----------
+-- Original payment screenshots live INSIDE PostgreSQL (BYTEA) and are served
+-- only through the admin-only /api/admin/wallet/deposits/[id]/screenshot
+-- route. `stored_name` is a server-generated random filename never exposed.
+CREATE TABLE IF NOT EXISTS wallet_deposit_screenshots (
+  id            SERIAL PRIMARY KEY,
+  user_id       INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  mime_type     TEXT NOT NULL,
+  byte_size     INTEGER NOT NULL,
+  original_name TEXT,                    -- display only; never trusted
+  stored_name   TEXT NOT NULL,           -- server-generated random filename
+  sha256        TEXT NOT NULL,           -- exact-bytes hash: reused-screenshot detection
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS wallet_deposit_screenshot_data (
+  screenshot_id INTEGER PRIMARY KEY REFERENCES wallet_deposit_screenshots(id) ON DELETE CASCADE,
+  data          BYTEA NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_dep_screenshots_user ON wallet_deposit_screenshots (user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_dep_screenshots_sha ON wallet_deposit_screenshots (sha256);
+
+-- ---------- TOP-UPS EXTENDED INTO FULL DEPOSIT REQUESTS ----------
+-- The existing wallet_topups table (append-only, admin-verified) gains the
+-- columns required by the manual-payment deposit workflow. Legacy rows keep
+-- working: nullable columns + backfilled request codes.
+ALTER TABLE wallet_topups ADD COLUMN IF NOT EXISTS request_code TEXT;
+ALTER TABLE wallet_topups ADD COLUMN IF NOT EXISTS sender_name TEXT;
+ALTER TABLE wallet_topups ADD COLUMN IF NOT EXISTS trx_ref_normalized TEXT;
+ALTER TABLE wallet_topups ADD COLUMN IF NOT EXISTS screenshot_id INTEGER REFERENCES wallet_deposit_screenshots(id);
+ALTER TABLE wallet_topups ADD COLUMN IF NOT EXISTS ai_status TEXT CHECK (ai_status IN ('unavailable','analyzed','failed'));
+ALTER TABLE wallet_topups ADD COLUMN IF NOT EXISTS ai_report JSONB;
+ALTER TABLE wallet_topups ADD COLUMN IF NOT EXISTS ai_confidence SMALLINT;
+ALTER TABLE wallet_topups ADD COLUMN IF NOT EXISTS ai_risk_level TEXT CHECK (ai_risk_level IN ('low','medium','high','unknown'));
+ALTER TABLE wallet_topups ADD COLUMN IF NOT EXISTS ai_analyzed_at TIMESTAMPTZ;
+ALTER TABLE wallet_topups ADD COLUMN IF NOT EXISTS whatsapp_status TEXT;
+ALTER TABLE wallet_topups ADD COLUMN IF NOT EXISTS whatsapp_sent_at TIMESTAMPTZ;
+
+-- Normalize the legacy 'verified' deposit status to 'approved' (same
+-- meaning — an admin confirmed the payment and credited the wallet) and
+-- widen the status check to the payments-v2 vocabulary.
+ALTER TABLE wallet_topups DROP CONSTRAINT IF EXISTS wallet_topups_status_check;
+UPDATE wallet_topups SET status = 'approved' WHERE status = 'verified';
+ALTER TABLE wallet_topups ADD CONSTRAINT wallet_topups_status_check
+  CHECK (status IN ('pending', 'approved', 'rejected'));
+
+-- Backfill public request codes + normalized transaction references for any
+-- legacy rows (guarded, so re-running is always a no-op). Normalized refs are
+-- only backfilled when UNIQUE across the table — pre-feature legacy rows may
+-- legitimately share a reference and stay excluded from the unique index.
+UPDATE wallet_topups SET request_code = 'DEP-' || LPAD(id::text, 6, '0') WHERE request_code IS NULL;
+UPDATE wallet_topups t
+SET trx_ref_normalized = UPPER(REGEXP_REPLACE(t.sender_ref, '[^A-Za-z0-9]', '', 'g'))
+WHERE t.trx_ref_normalized IS NULL AND t.sender_ref IS NOT NULL
+  AND NOT EXISTS (
+    SELECT 1
+    FROM wallet_topups t2
+    WHERE t2.id <> t.id
+      AND UPPER(REGEXP_REPLACE(t2.sender_ref, '[^A-Za-z0-9]', '', 'g')) =
+          UPPER(REGEXP_REPLACE(t.sender_ref, '[^A-Za-z0-9]', '', 'g'))
+      AND UPPER(REGEXP_REPLACE(t.sender_ref, '[^A-Za-z0-9]', '', 'g')) <> ''
+  );
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_wallet_topups_code ON wallet_topups (request_code);
+-- A real transaction reference can only ever be submitted once (all users,
+-- all statuses). Rejected/fraudulent refs stay burned — no retry spam.
+CREATE UNIQUE INDEX IF NOT EXISTS uq_wallet_topups_trx_ref
+  ON wallet_topups (trx_ref_normalized)
+  WHERE trx_ref_normalized IS NOT NULL AND trx_ref_normalized <> '';
+
+-- ---------- WITHDRAWAL REQUESTS (amount is HELD until decided) ----------
+-- Available balance = ledger SUM - SUM(pending+approved withdrawals), so a
+-- requested amount can never be spent twice. The final ledger debit happens
+-- only when the admin marks the withdrawal PAID after the real manual payout.
+CREATE TABLE IF NOT EXISTS wallet_withdrawals (
+  id                  SERIAL PRIMARY KEY,
+  user_id             INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  request_code        TEXT UNIQUE NOT NULL,
+  amount              INTEGER NOT NULL CHECK (amount > 0),
+  method              TEXT NOT NULL CHECK (method IN ('jazzcash', 'easypaisa')),
+  account_number      TEXT NOT NULL,
+  account_holder_name TEXT NOT NULL,
+  instructions        TEXT,
+  status              TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected', 'paid')),
+  decided_by          INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  decided_at          TIMESTAMPTZ,
+  paid_by             INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  paid_at             TIMESTAMPTZ,
+  payment_reference   TEXT,              -- admin-entered TRX ID of the outgoing manual payment
+  admin_note          TEXT,
+  whatsapp_status     TEXT,              -- sent | failed | skipped_unconfigured (real outcome, never faked)
+  created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at          TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_withdrawals_status ON wallet_withdrawals (status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_withdrawals_user ON wallet_withdrawals (user_id, created_at DESC);
+
+-- ---------- LEDGER: withdrawal kind + double-credit protection ----------
+ALTER TABLE wallet_transactions DROP CONSTRAINT IF EXISTS wallet_transactions_kind_check;
+ALTER TABLE wallet_transactions ADD CONSTRAINT wallet_transactions_kind_check
+  CHECK (kind IN ('topup', 'admin_credit', 'admin_debit', 'withdrawal'));
+-- DB-level idempotency for deposit credits: at most ONE ledger row per topup.
+CREATE UNIQUE INDEX IF NOT EXISTS uq_wallet_tx_topup_credit
+  ON wallet_transactions (topup_id) WHERE topup_id IS NOT NULL AND kind = 'topup';
+
+-- ---------- SECURE ADMIN APPROVAL TOKENS (WhatsApp review links) ----------
+-- Raw tokens are never stored: only the sha256 hash. Single-use + expiring
+-- (enforced in code AND auditable here). Replay attempts are detectable.
+CREATE TABLE IF NOT EXISTS admin_approval_tokens (
+  id          SERIAL PRIMARY KEY,
+  token_hash  TEXT UNIQUE NOT NULL,
+  purpose     TEXT NOT NULL DEFAULT 'deposit_approval' CHECK (purpose IN ('deposit_approval')),
+  deposit_id  INTEGER NOT NULL REFERENCES wallet_topups(id) ON DELETE CASCADE,
+  created_by  INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  expires_at  TIMESTAMPTZ NOT NULL,
+  used_at     TIMESTAMPTZ,
+  used_by     INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_approval_tokens_deposit ON admin_approval_tokens (deposit_id);
+
+-- ---------- WHATSAPP OUTBOX (real delivery audit; no fake sends) ----------
+-- Every attempt is recorded with its true outcome. Without configured
+-- provider credentials rows are recorded as 'skipped_unconfigured' — the
+-- system never pretends a message was delivered.
+CREATE TABLE IF NOT EXISTS whatsapp_outbox (
+  id                  SERIAL PRIMARY KEY,
+  kind                TEXT NOT NULL,     -- deposit_request | withdrawal_request | deposit_approved | withdrawal_paid
+  entity_type         TEXT NOT NULL,
+  entity_id           INTEGER,
+  recipient           TEXT NOT NULL,
+  status              TEXT NOT NULL CHECK (status IN ('sent', 'failed', 'skipped_unconfigured')),
+  provider_message_id TEXT,
+  error               TEXT,
+  created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_whatsapp_outbox_entity ON whatsapp_outbox (entity_type, entity_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_whatsapp_outbox_status ON whatsapp_outbox (status, created_at DESC);
+
+-- ---------- WALLET AUDIT LOG (append-only admin action trail) ----------
+CREATE TABLE IF NOT EXISTS wallet_audit_log (
+  id          SERIAL PRIMARY KEY,
+  actor_id    INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  action      TEXT NOT NULL,             -- deposit_approved | deposit_rejected | fraud_confirmed | withdrawal_approved | withdrawal_rejected | withdrawal_paid
+  entity_type TEXT NOT NULL,
+  entity_id   INTEGER,
+  detail      JSONB,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_wallet_audit_entity ON wallet_audit_log (entity_type, entity_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_wallet_audit_action ON wallet_audit_log (action, created_at DESC);

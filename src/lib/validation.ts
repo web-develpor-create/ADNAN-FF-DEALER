@@ -132,7 +132,20 @@ export const settingsUpdateSchema = z.object({
     .regex(/^\d{10,15}$/, 'EasyPaisa number must be 10-15 digits, without + or spaces')
     .or(z.literal(''))
     .optional(),
-  account_holder_name: z.string().trim().max(60, 'Account holder name is too long').optional()
+  account_holder_name: z.string().trim().max(60, 'Account holder name is too long').optional(),
+  // Payments v2 — admin WhatsApp Cloud API notification target + withdrawal limits.
+  admin_whatsapp_number: z
+    .string()
+    .trim()
+    .regex(/^\d{10,15}$/, 'Admin WhatsApp number must be 10-15 digits, without + or spaces')
+    .or(z.literal(''))
+    .optional(),
+  min_withdrawal: z
+    .union([z.coerce.number().int('Minimum withdrawal must be a whole number').min(100, 'Minimum withdrawal is at least PKR 100').max(1_000_000), z.literal('')])
+    .optional(),
+  max_withdrawal: z
+    .union([z.coerce.number().int('Maximum withdrawal must be a whole number').min(100).max(1_000_000), z.literal('')])
+    .optional()
 });
 
 /* ---------------- Reports ---------------- */
@@ -142,20 +155,67 @@ export const reportCreateSchema = z.object({
   details: z.string().trim().max(500).optional().or(z.literal(''))
 });
 
-/* ---------------- Wallet ---------------- */
+/* ---------------- Deposits (payments v2) ---------------- */
 
-export const walletTopupSchema = z.object({
+export const depositSubmitSchema = z.object({
   amount: z.coerce
     .number({ message: 'Amount is required' })
     .int('Amount must be a whole number of PKR')
-    .min(100, 'Minimum top-up is PKR 100')
-    .max(500_000, 'Top-up cannot exceed PKR 500,000'),
+    .min(100, 'Minimum deposit is PKR 100')
+    .max(500_000, 'Deposit cannot exceed PKR 500,000'),
   method: z.enum(['jazzcash', 'easypaisa'], { message: 'Please select a payment method' }),
-  sender_ref: z
+  sender_name: z
     .string()
     .trim()
-    .min(4, 'Enter the sender number or transaction ID (min 4 characters)')
+    .min(2, 'Enter the account holder / sender name (min 2 characters)')
+    .max(80, 'Sender name is too long'),
+  trx_ref: z
+    .string()
+    .trim()
+    .min(4, 'Enter the transaction / reference ID (min 4 characters)')
     .max(100, 'Reference is too long')
+});
+
+export const depositDecisionSchema = z.object({
+  action: z.enum(['approve', 'reject'], { message: 'Action must be approve or reject' }),
+  note: z.string().trim().max(300).optional().or(z.literal('')),
+  // Approving requires the admin's explicit confirmation that the money was
+  // ACTUALLY received in the admin payment account (checked against the
+  // receiving account / provider records — never from the screenshot alone).
+  confirmedReceived: z.boolean().optional(),
+  // Optional fraud marking on rejection (auditable, manual decision only).
+  confirmedFraud: z.boolean().optional(),
+  // When the decision comes from a WhatsApp review link, the single-use token.
+  token: z.string().trim().max(200).optional()
+});
+
+/* ---------------- Withdrawals (payments v2) ---------------- */
+
+export const withdrawalCreateSchema = z.object({
+  amount: z.coerce
+    .number({ message: 'Amount is required' })
+    .int('Amount must be a whole number of PKR')
+    .min(1, 'Amount must be at least PKR 1')
+    .max(1_000_000, 'Amount cannot exceed PKR 1,000,000'),
+  method: z.enum(['jazzcash', 'easypaisa'], { message: 'Please select a payment method' }),
+  account_number: z
+    .string()
+    .trim()
+    .regex(/^\d{9,15}$/, 'Enter the receiving account number (9-15 digits, no spaces)')
+    .max(20),
+  account_holder_name: z
+    .string()
+    .trim()
+    .min(2, 'Enter the account holder name (min 2 characters)')
+    .max(60, 'Account holder name is too long'),
+  instructions: z.string().trim().max(300, 'Instructions are too long').optional().or(z.literal(''))
+});
+
+export const withdrawalDecisionSchema = z.object({
+  action: z.enum(['approve', 'reject', 'mark_paid'], { message: 'Invalid action' }),
+  // Required when marking a withdrawal PAID: the outgoing payment reference.
+  payment_reference: z.string().trim().min(4, 'Enter the payment transaction ID (min 4 characters)').max(100).optional(),
+  note: z.string().trim().max(300).optional().or(z.literal(''))
 });
 
 export const walletAdjustSchema = z.object({
@@ -165,11 +225,6 @@ export const walletAdjustSchema = z.object({
     .int('Amount must be a whole number of PKR')
     .refine((v) => v !== 0, 'Amount cannot be zero'),
   note: z.string().trim().min(3, 'Add a short reason (min 3 characters)').max(300)
-});
-
-export const topupDecisionSchema = z.object({
-  action: z.enum(['verify', 'reject'], { message: 'Action must be verify or reject' }),
-  note: z.string().trim().max(300).optional().or(z.literal(''))
 });
 
 /* ---------------- Gift cards ---------------- */
