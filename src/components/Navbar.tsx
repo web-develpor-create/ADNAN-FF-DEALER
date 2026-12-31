@@ -110,7 +110,10 @@ export default function Navbar() {
                 )}
               </Link>
             ))}
-            {me?.role === 'admin' && (
+            {/* Every signed-in user gets an explicit path to their dashboard
+                (role-aware: admins land on the admin panel, customers on the
+                GamerCave customer sidebar with wallet/gift cards/wishlist). */}
+            {me && (
               <Link
                 href="/dashboard"
                 className={`rounded-full px-3.5 py-1.5 text-sm font-semibold transition-all ${
@@ -119,7 +122,7 @@ export default function Navbar() {
                     : 'text-n-500 hover:bg-n-100 hover:text-n-800'
                 }`}
               >
-                Admin
+                {isAdmin ? 'Admin' : 'Dashboard'}
               </Link>
             )}
           </div>
@@ -129,9 +132,13 @@ export default function Navbar() {
             <ThemeSwitcher compact />
             {me ? (
               <>
-                <span className="max-w-[140px] truncate rounded-full border border-line bg-n-100 px-3 py-1.5 text-sm font-bold text-n-800">
+                <Link
+                  href="/dashboard"
+                  title="Open your dashboard"
+                  className="max-w-[140px] truncate rounded-full border border-line bg-n-100 px-3 py-1.5 text-sm font-bold text-n-800 transition-colors hover:border-brand-500/50 hover:text-brand-700"
+                >
                   {me.username}
-                </span>
+                </Link>
                 <button
                   onClick={handleLogout}
                   className="rounded-full border border-line px-3.5 py-1.5 text-sm font-semibold text-n-500 transition-colors hover:border-red-500/40 hover:bg-red-500/12 hover:text-red-400"
@@ -203,14 +210,14 @@ export default function Navbar() {
                 )}
               </Link>
             ))}
-            {me?.role === 'admin' && (
+            {me && (
               <Link
                 href="/dashboard"
                 className={`rounded-xl px-3.5 py-2.5 text-sm font-semibold ${
                   isActive('/dashboard') ? 'nav-active' : 'text-n-500'
                 }`}
               >
-                Admin Dashboard
+                {isAdmin ? 'Admin Dashboard' : 'My Dashboard'}
               </Link>
             )}
             <div className="mt-2 border-t border-line pt-2">

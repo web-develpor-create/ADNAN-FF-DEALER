@@ -1484,6 +1484,9 @@ async function main() {
     check('fulfilling a nonexistent order rejected (404)', missingOrder.status === 404);
     const adminNav = pageText(await admin.req('/dashboard'));
     check('admin sidebar has the Diamond Top-Ups section', adminNav.includes('Diamond Top-Ups'));
+    check('admin sidebar links Gift Cards management', adminNav.includes('Gift Cards'));
+    const giftAdminPage = await admin.req('/dashboard/gift-cards');
+    check('admin Gift Cards page reachable from the sidebar route', giftAdminPage.status === 200 && pageText(giftAdminPage).includes('Gift Cards'));
   }
 
   console.log('\n=========================================');
