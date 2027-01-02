@@ -172,6 +172,7 @@ export function buildTopupOrderNotificationBody(
     diamonds: number;
     price: number;
     ffUid: string;
+    ffNickname: string;
     note: string;
   }
 ): string {
@@ -184,6 +185,7 @@ export function buildTopupOrderNotificationBody(
     `Package: ${order.packageName} — ${order.diamonds.toLocaleString('en-PK')} diamonds`,
     `Amount Paid: PKR ${order.price.toLocaleString('en-PK')} (from wallet balance)`,
     `Free Fire UID: ${order.ffUid}`,
+    `Free Fire Nickname: ${order.ffNickname}`,
     order.note ? `Customer Note: ${order.note}` : null,
     '',
     'Top up the diamonds on the UID above, then mark the order COMPLETED',

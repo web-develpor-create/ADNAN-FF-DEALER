@@ -319,6 +319,13 @@ export const topupOrderCreateSchema = z.object({
     .trim()
     .regex(/^\d{6,12}$/, 'Enter the Free Fire account UID (6-12 digits)')
     .max(12),
+  ff_nickname: z
+    .string()
+    .trim()
+    // keep whatever the in-game name may contain, but no control characters
+    .regex(/^[^\u0000-\u001f\u007f]+$/, 'Enter the Free Fire nickname')
+    .min(2, 'Enter the Free Fire nickname (at least 2 characters)')
+    .max(30, 'Nickname is too long (30 characters max)'),
   note: z.string().trim().max(200, 'Note is too long').optional().or(z.literal(''))
 });
 

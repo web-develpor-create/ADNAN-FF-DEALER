@@ -1432,18 +1432,20 @@ async function main() {
     const pkgId = pkg.data.id;
     const custPkgCreate = await customer.req('/api/admin/topup-packages', { method: 'POST', body: { name: 'Hack Pack', diamonds: 99999, price: 1 } });
     check('customer cannot create packages (403)', custPkgCreate.status === 403);
-    const badUid = await customer.req('/api/topup-orders', { method: 'POST', body: { packageId: pkgId, ff_uid: 'abc123' } });
+    const badUid = await customer.req('/api/topup-orders', { method: 'POST', body: { packageId: pkgId, ff_uid: 'abc123', ff_nickname: 'TestPlayer' } });
     check('invalid Free Fire UID rejected (400)', badUid.status === 400);
+    const missingNick = await customer.req('/api/topup-orders', { method: 'POST', body: { packageId: pkgId, ff_uid: '123456789' } });
+    check('missing Free Fire nickname rejected (400)', missingNick.status === 400, JSON.stringify(missingNick.data));
     // guaranteed-insufficient package (price above any realistic balance)
     const pkgExpensive = await admin.req('/api/admin/topup-packages', { method: 'POST', body: { name: 'Mega Bundle', diamonds: 1000000, price: 5000000 } });
-    const insufficient = await customer.req('/api/topup-orders', { method: 'POST', body: { packageId: pkgExpensive.data.id, ff_uid: '123456789' } });
+    const insufficient = await customer.req('/api/topup-orders', { method: 'POST', body: { packageId: pkgExpensive.data.id, ff_uid: '123456789', ff_nickname: 'TestPlayer' } });
     check('order with insufficient balance rejected (400, honest message)', insufficient.status === 400 && insufficient.data.error.includes('Insufficient'), JSON.stringify(insufficient.data));
     const me = await customer.req('/api/auth/me');
     const adjust = await admin.req('/api/admin/wallet/adjust', { method: 'POST', body: { userId: me.data.user.id, amount: 1000, note: 'E2E top-up test funding' } });
     check('admin credits the wallet for the top-up test (200)', adjust.status === 200 && adjust.data.ok === true, JSON.stringify(adjust.data));
     const custWalletFunded = await customer.req('/api/wallet');
     const fundedBalance = custWalletFunded.data.balance;
-    const order1 = await customer.req('/api/topup-orders', { method: 'POST', body: { packageId: pkgId, ff_uid: '123456789', note: 'Please deliver fast' } });
+    const order1 = await customer.req('/api/topup-orders', { method: 'POST', body: { packageId: pkgId, ff_uid: '123456789', ff_nickname: 'TestPlayer', note: 'Please deliver fast' } });
     check('top-up order placed and paid from wallet (200)', order1.status === 200 && order1.data.status === 'pending', JSON.stringify(order1.data));
     check('wallet debited exactly the package price', order1.data.newBalance === fundedBalance - 250, `${fundedBalance} -> ${order1.data.newBalance}`);
     check('WhatsApp alert honestly recorded (skipped_unconfigured without credentials)', order1.data.whatsappNotification === 'skipped_unconfigured');
@@ -1452,9 +1454,14 @@ async function main() {
     check('ledger shows the topup_order debit with the order code', orderLedgerRow && orderLedgerRow.amount === -250 && orderLedgerRow.note.includes(order1.data.requestCode), JSON.stringify(orderLedgerRow ?? {}));
     const custThread2 = await customer.req('/api/chat/messages');
     check('admin chat thread received the topup_order notification', custThread2.data.messages.some((m) => m.kind === 'topup_order' && m.body.includes(order1.data.requestCode)));
+    check('topup_order notification carries the Free Fire nickname', custThread2.data.messages.some((m) => m.kind === 'topup_order' && m.body.includes('Free Fire Nickname: TestPlayer')));
+    const custOrdersAfter1 = await customer.req('/api/topup-orders');
+    const order1Row = custOrdersAfter1.data.orders.find((o) => o.requestCode === order1.data.requestCode);
+    check('customer top-up order API returns the nickname', order1Row && order1Row.ffNickname === 'TestPlayer', JSON.stringify(order1Row ?? {}));
     const adminTopupPage = await admin.req('/dashboard/topup');
     const adminTopupHtml = pageText(adminTopupPage);
     check('admin top-up dashboard shows the order + FF UID', adminTopupPage.status === 200 && adminTopupHtml.includes(order1.data.requestCode) && adminTopupHtml.includes('123456789'));
+    check('admin top-up dashboard shows the Free Fire nickname', adminTopupHtml.includes('TestPlayer') && adminTopupHtml.includes('Nickname:'));
     const custDecide = await customer.req(`/api/topup-orders/${order1.data.id}`, { method: 'PATCH', body: { action: 'complete' } });
     check('customer cannot fulfil orders (403)', custDecide.status === 403);
     const custOrdersSelf = await customer.req('/api/topup-orders');
@@ -1465,7 +1472,7 @@ async function main() {
     check('a decided order cannot be decided again (409)', complete1Again.status === 409);
     const walletAfterComplete = await customer.req('/api/wallet');
     check('completion does not move money again (idempotent)', walletAfterComplete.data.balance === fundedBalance - 250);
-    const order2 = await customer.req('/api/topup-orders', { method: 'POST', body: { packageId: pkgId, ff_uid: '123456789' } });
+    const order2 = await customer.req('/api/topup-orders', { method: 'POST', body: { packageId: pkgId, ff_uid: '123456789', ff_nickname: 'SecondPlayer' } });
     check('second order placed (pending)', order2.status === 200);
     const reject1 = await admin.req(`/api/topup-orders/${order2.data.id}`, { method: 'PATCH', body: { action: 'reject', note: 'UID not reachable' } });
     check('admin rejects and the wallet is refunded', reject1.status === 200 && reject1.data.refunded === 250 && reject1.data.newBalance === fundedBalance - 250, JSON.stringify(reject1.data));
@@ -1478,7 +1485,7 @@ async function main() {
     // inactive package cannot be ordered
     const pkg2 = await admin.req('/api/admin/topup-packages', { method: 'POST', body: { name: 'Hidden Pack', diamonds: 50, price: 80 } });
     await admin.req(`/api/admin/topup-packages/${pkg2.data.id}`, { method: 'PATCH', body: { active: false } });
-    const orderInactive = await customer.req('/api/topup-orders', { method: 'POST', body: { packageId: pkg2.data.id, ff_uid: '123456789' } });
+    const orderInactive = await customer.req('/api/topup-orders', { method: 'POST', body: { packageId: pkg2.data.id, ff_uid: '123456789', ff_nickname: 'TestPlayer' } });
     check('inactive package cannot be ordered (400)', orderInactive.status === 400, JSON.stringify(orderInactive.data));
     const missingOrder = await admin.req('/api/topup-orders/999999999', { method: 'PATCH', body: { action: 'complete' } });
     check('fulfilling a nonexistent order rejected (404)', missingOrder.status === 404);

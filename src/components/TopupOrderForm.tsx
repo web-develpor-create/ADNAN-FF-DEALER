@@ -26,6 +26,7 @@ export default function TopupOrderForm({
   const router = useRouter();
   const [packageId, setPackageId] = useState<number | null>(packages[0]?.id ?? null);
   const [ffUid, setFfUid] = useState('');
+  const [ffNick, setFfNick] = useState('');
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -41,7 +42,7 @@ export default function TopupOrderForm({
       const res = await fetch('/api/topup-orders', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ packageId, ff_uid: ffUid, note })
+        body: JSON.stringify({ packageId, ff_uid: ffUid, ff_nickname: ffNick, note })
       });
       const data = await res.json();
       if (!res.ok || !data.ok) {
@@ -53,6 +54,7 @@ export default function TopupOrderForm({
           price: data.price
         });
         setFfUid('');
+        setFfNick('');
         setNote('');
         router.refresh();
       }
@@ -123,6 +125,25 @@ export default function TopupOrderForm({
           />
           <p className="mt-1 text-[11px] text-slate-400">
             Open Free Fire → Profile to find your UID. Diamonds are delivered to this UID.
+          </p>
+        </div>
+        <div>
+          <label htmlFor="ff-nickname" className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-400">
+            Free Fire nickname
+          </label>
+          <input
+            id="ff-nickname"
+            type="text"
+            required
+            minLength={2}
+            maxLength={30}
+            value={ffNick}
+            onChange={(e) => setFfNick(e.target.value)}
+            placeholder="e.g. ADNAN GAMING"
+            className="w-full rounded-xl border border-slate-200 bg-surface px-4 py-3 text-sm font-bold text-slate-800 outline-none focus:border-brand-400 focus:ring-2 focus:ring-brand-100"
+          />
+          <p className="mt-1 text-[11px] text-slate-400">
+            Your exact in-game name. It helps the admin confirm the right account before delivering.
           </p>
         </div>
         <textarea

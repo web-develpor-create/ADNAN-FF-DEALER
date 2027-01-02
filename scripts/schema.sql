@@ -496,6 +496,7 @@ CREATE TABLE IF NOT EXISTS topup_orders (
   diamonds       INTEGER NOT NULL,
   price          INTEGER NOT NULL CHECK (price > 0),
   ff_uid         TEXT NOT NULL,                     -- Free Fire account UID
+  ff_nickname    TEXT,                              -- Free Fire in-game nickname (set at order time)
   note           TEXT,
   status         TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'completed', 'rejected')),
   decided_by     INTEGER REFERENCES users(id) ON DELETE SET NULL,
@@ -507,3 +508,6 @@ CREATE TABLE IF NOT EXISTS topup_orders (
 );
 CREATE INDEX IF NOT EXISTS idx_topup_orders_status ON topup_orders (status, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_topup_orders_user ON topup_orders (user_id, created_at DESC);
+-- ff_nickname was added after the table first shipped; ADD COLUMN IF NOT EXISTS
+-- keeps the single-file migration idempotent on databases created before it.
+ALTER TABLE topup_orders ADD COLUMN IF NOT EXISTS ff_nickname TEXT;

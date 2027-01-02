@@ -12,6 +12,7 @@ export interface TopupOrderRow {
   diamonds: number;
   price: number;
   ffUid: string;
+  ffNickname: string | null;
   note: string | null;
   status: string;
   adminNote: string | null;
@@ -60,7 +61,7 @@ export default function AdminTopupPanel({
   async function decide(order: TopupOrderRow, action: 'complete' | 'reject') {
     const confirmMsg =
       action === 'complete'
-        ? `Mark ${order.requestCode} as COMPLETED?\nConfirm you have ACTUALLY delivered ${order.diamonds.toLocaleString('en-PK')} diamonds to UID ${order.ffUid}.`
+        ? `Mark ${order.requestCode} as COMPLETED?\nConfirm you have ACTUALLY delivered ${order.diamonds.toLocaleString('en-PK')} diamonds to UID ${order.ffUid}${order.ffNickname ? ` (nickname: ${order.ffNickname})` : ''}.`
         : `Reject ${order.requestCode}?\nPKR ${order.price.toLocaleString('en-PK')} will be refunded to the customer's wallet automatically.`;
     if (!window.confirm(confirmMsg)) return;
     setBusyId(order.id);
@@ -178,8 +179,13 @@ export default function AdminTopupPanel({
                       <span className="font-bold text-slate-800">{formatPKR(o.price)}</span> (paid)
                     </p>
                     <p className="mt-0.5 text-[11px] text-slate-400">
-                      FF UID: <span className="font-mono font-bold text-slate-600">{o.ffUid}</span> ·{' '}
-                      {formatDateTime(o.createdAt)}
+                      FF UID: <span className="font-mono font-bold text-slate-600">{o.ffUid}</span>
+                      {o.ffNickname && (
+                        <>
+                          {' '}· Nickname: <span className="font-bold text-slate-600">{o.ffNickname}</span>
+                        </>
+                      )}{' '}
+                      · {formatDateTime(o.createdAt)}
                       {o.adminNote ? ` · ${o.adminNote}` : ''}
                     </p>
                     {o.note && <p className="mt-0.5 text-[11px] italic text-slate-400">Note: {o.note}</p>}

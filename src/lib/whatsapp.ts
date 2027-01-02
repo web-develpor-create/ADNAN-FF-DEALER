@@ -237,6 +237,7 @@ export function buildTopupOrderMessage(opts: {
   diamonds: number;
   amount: number;
   ffUid: string;
+  ffNickname: string;
   note: string;
   submittedAt: string;
   reviewUrl: string;
@@ -250,6 +251,7 @@ export function buildTopupOrderMessage(opts: {
     `Package: ${opts.packageName} — ${opts.diamonds.toLocaleString('en-PK')} diamonds`,
     `Amount Paid: PKR ${opts.amount.toLocaleString('en-PK')} (from wallet balance)`,
     `Free Fire UID: ${opts.ffUid}`,
+    `Free Fire Nickname: ${opts.ffNickname}`,
     opts.note ? `Customer Note: ${opts.note}` : null,
     `Submission Time: ${opts.submittedAt}`,
     '',

@@ -37,13 +37,14 @@ export default async function TopupPage() {
         diamonds: number;
         price: number;
         ff_uid: string;
+        ff_nickname: string | null;
         note: string | null;
         status: string;
         admin_note: string | null;
         created_at: Date;
       }>(
         `SELECT o.id, o.request_code, u.username, o.package_name, o.diamonds, o.price,
-                o.ff_uid, o.note, o.status, o.admin_note, o.created_at
+                o.ff_uid, o.ff_nickname, o.note, o.status, o.admin_note, o.created_at
          FROM topup_orders o JOIN users u ON u.id = o.user_id
          ORDER BY (o.status = 'pending') DESC, o.created_at DESC, o.id DESC LIMIT 200`
       ),
@@ -80,6 +81,7 @@ export default async function TopupPage() {
               diamonds: o.diamonds,
               price: o.price,
               ffUid: o.ff_uid,
+              ffNickname: o.ff_nickname,
               note: o.note,
               status: o.status,
               adminNote: o.admin_note,

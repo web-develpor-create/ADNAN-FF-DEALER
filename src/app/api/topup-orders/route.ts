@@ -26,12 +26,13 @@ export async function GET() {
       diamonds: number;
       price: number;
       ff_uid: string;
+      ff_nickname: string | null;
       status: string;
       admin_note: string | null;
       created_at: Date;
       decided_at: Date | null;
     }>(
-      `SELECT id, request_code, package_name, diamonds, price, ff_uid, status,
+      `SELECT id, request_code, package_name, diamonds, price, ff_uid, ff_nickname, status,
               admin_note, created_at, decided_at
        FROM topup_orders WHERE user_id = $1
        ORDER BY created_at DESC, id DESC LIMIT 50`,
@@ -46,6 +47,7 @@ export async function GET() {
         diamonds: o.diamonds,
         price: o.price,
         ffUid: o.ff_uid,
+        ffNickname: o.ff_nickname,
         status: o.status,
         adminNote: o.admin_note,
         createdAt: o.created_at,
@@ -59,7 +61,7 @@ export async function GET() {
 }
 
 /* ------------------------------------------------------------------ */
-/* POST /api/topup-orders  { packageId, ff_uid, note? }                */
+/* POST /api/topup-orders  { packageId, ff_uid, ff_nickname, note? }    */
 /* Customer orders a diamond top-up and pays from the wallet balance:  */
 /*  - the package must exist and be ACTIVE (row-locked for the tx)     */
 /*  - the REAL available balance is checked under the per-user         */
@@ -85,7 +87,7 @@ export async function POST(req: Request) {
     if (!raw) return jsonError('Invalid request body', 400);
     const parsed = topupOrderCreateSchema.safeParse(raw);
     if (!parsed.success) return jsonError(firstZodError(parsed.error), 400);
-    const { packageId, ff_uid, note } = parsed.data;
+    const { packageId, ff_uid, ff_nickname, note } = parsed.data;
 
     const result = await withTransaction<
       | { ok: true; id: number; requestCode: string; packageName: string; diamonds: number; price: number; newBalance: number }
@@ -117,9 +119,9 @@ export async function POST(req: Request) {
       const requestCode = generateRequestCode('TOP');
       const created = await tx.query<{ id: number }>(
         `INSERT INTO topup_orders
-           (request_code, user_id, package_id, package_name, diamonds, price, ff_uid, note, status)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'pending') RETURNING id`,
-        [requestCode, user.id, pkgRow.id, pkgRow.name, pkgRow.diamonds, pkgRow.price, ff_uid, note || null]
+           (request_code, user_id, package_id, package_name, diamonds, price, ff_uid, ff_nickname, note, status)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'pending') RETURNING id`,
+        [requestCode, user.id, pkgRow.id, pkgRow.name, pkgRow.diamonds, pkgRow.price, ff_uid, ff_nickname, note || null]
       );
 
       const newBalance = await appendLedger(tx, {
@@ -159,6 +161,7 @@ export async function POST(req: Request) {
               diamonds: result.diamonds,
               price: result.price,
               ffUid: ff_uid,
+              ffNickname: ff_nickname,
               note: note || ''
             }
           )
@@ -177,6 +180,7 @@ export async function POST(req: Request) {
         diamonds: result.diamonds,
         amount: result.price,
         ffUid: ff_uid,
+        ffNickname: ff_nickname,
         note: note || '',
         submittedAt: formatDateTime(new Date()),
         reviewUrl: `${siteBaseUrl()}/dashboard/topup`
